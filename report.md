@@ -160,19 +160,18 @@ change:
 
 ## 7. Screenshots and repository
 
-Screenshots in `evidence/`:
-- 01: environment (date, namespace);
+Screenshots in `evidence/`. Each one shows the Onyxia namespace and the date and time, printed by the banner of
+every script:
+- 01: environment (date, namespace, versions);
 - 02: clone and installation;
-- 03: download;
-- 04: raw data upload;
-- 05: `raw/` bucket;
-- 06: cleaning and quality checks;
-- 07: top 5;
-- 08: verification OK;
-- 09: benchmark;
-- 10: `processed/` bucket;
-- 11: extract of gold;
-- 12: idempotent run;
-- 13: Kubernetes Job.
+- 03: download with size check (`00_download`);
+- 04: raw data upload (`01_upload_raw_s3`, S3 with boto3);
+- 05: cleaning and quality checks (`02_clean`, DuckDB);
+- 06: final dataset and top 5 (`03_transform`, DuckDB);
+- 07: independent verification OK (`04_verify`, pandas);
+- 08: benchmark (`05_benchmark`, DuckDB, pandas and PySpark);
+- 09: bucket content, `raw/` and `processed/`, with the top 5 (`06_list_s3`);
+- 10: idempotent second run (`run_pipeline.sh`);
+- 11: Kubernetes Job (`kubectl get pods`, `kubectl logs`).
 
 Public repository: <https://github.com/blaster28/final-project-bigdata>.
