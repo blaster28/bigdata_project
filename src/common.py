@@ -252,6 +252,13 @@ def read_bytes(uri: str) -> bytes:
     return Path(uri).read_bytes()
 
 
+def size_of(uri: str) -> int:
+    if uri.startswith("s3://"):
+        bucket, key = split_s3_uri(uri)
+        return s3_client().head_object(Bucket=bucket, Key=key)["ContentLength"]
+    return Path(uri).stat().st_size
+
+
 def write_bytes(uri: str, data: bytes, content_type: str = "application/octet-stream") -> None:
     if uri.startswith("s3://"):
         bucket, key = split_s3_uri(uri)
@@ -325,6 +332,22 @@ def duckdb_connect(cfg: Config):
 # Spark
 # ---------------------------------------------------------------------------
 
+def java_major_version() -> int | None:
+    """Major version of the java used by Spark ($JAVA_HOME, else PATH), None if not found."""
+    java_home = os.environ.get("JAVA_HOME")
+    java = str(Path(java_home) / "bin" / "java") if java_home else shutil.which("java")
+    if not java:
+        return None
+    try:
+        out = subprocess.run([java, "-version"], capture_output=True, text=True, timeout=20).stderr
+    except (subprocess.SubprocessError, OSError):
+        return None
+    version = out.split('"')[1] if '"' in out else ""
+    parts = version.split(".")
+    if not parts[0].isdigit():
+        return None
+    return int(parts[1]) if parts[0] == "1" and len(parts) > 1 else int(parts[0])
+
 def _import_pyspark() -> None:
     """Use the pyspark of the venv (local), otherwise the one of the image ($SPARK_HOME/python)."""
     try:
@@ -341,6 +364,10 @@ def _import_pyspark() -> None:
 
 
 def spark_session(cfg: Config, app_name: str):
+    major = java_major_version()
+    if major is None or major < 17:
+        # Spark 4 needs Java 17+; with an older JVM the session start can hang instead of failing
+        raise RuntimeError(f"Java 17 ou plus requis par Spark 4 (trouvé : {major or 'aucun'})")
     _import_pyspark()
     from pyspark.sql import SparkSession
 
