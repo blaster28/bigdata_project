@@ -1,188 +1,178 @@
-# Rapport, projet Big Data : régularité des TGV par liaison
+# Report, Big Data project: TGV punctuality by route
 
-**LIN Johan, HUBERT Alexis**, ECE ING4, groupe Gr03. Dépôt : <https://github.com/blaster28/final-project-bigdata>
+**LIN Johan, HUBERT Alexis**, ECE ING4, group Gr03. Repository: <https://github.com/blaster28/final-project-bigdata>
 
-> Brouillon. Les colonnes « Onyxia » et les références de captures seront complétées après l'exécution sur
-> Onyxia.
+> Draft. The "Onyxia" columns and the screenshot references will be completed after the run on Onyxia.
 
-## 1. Problème
+## 1. Problem
 
-De 2018 à 2025, quelles sont les **5 liaisons TGV nationales** où la part de trains arrivés avec **plus de
-15 minutes de retard** est la plus forte ? Quelle est la **cause de retard principale** sur chacune ? La
-métrique vaut Σ trains en retard > 15 min / Σ trains ayant circulé (prévus − annulés), calculée par liaison
-orientée (A → B ≠ B → A). Seules les liaisons avec au moins 48 mois valides sur 96 sont classées. Le résultat
-est vérifiable : chaque valeur est recalculée par une seconde méthode indépendante (section 5).
+From 2018 to 2025, which **5 national TGV routes** have the highest share of trains arriving **more than 15
+minutes late**, and what is the **main cause of delay** on each of them? The metric is Σ trains late > 15 min /
+Σ trains that ran (planned − cancelled), computed per directed route (A → B ≠ B → A). Only routes with at least
+48 valid months out of 96 are ranked. The result can be checked: every value is recomputed by a second,
+independent method (section 5).
 
-## 2. Dataset : justification et description
+## 2. Dataset: rationale and description
 
-- **Source :** *Régularité mensuelle TGV par liaisons*, SNCF Voyageurs (données AQST), publiée sur
-  data.sncf.com et référencée sur data.gouv.fr. **Licence ODbL 1.0.** Téléchargé le 2026-12-09.
-- **Taille :** 2 909 439 octets (2,91 Mo), un seul CSV (`;`, UTF-8 avec BOM) : 12 907 lignes, 26 colonnes,
-  130 liaisons (116 nationales), de 2018-01 à 2026-09.
-- **Pourquoi ce jeu :** données publiques et officielles, différentes de celles des TP. La taille respecte
-  la contrainte de 1 à 5 Mo. La question donne un classement chiffré, facile à vérifier. Les données ont de
-  vrais défauts (section 4), ce qui justifie une couche de nettoyage.
+- **Source:** *Régularité mensuelle TGV par liaisons* (monthly TGV punctuality by route), SNCF Voyageurs (AQST
+  data), published on data.sncf.com and listed on data.gouv.fr. **ODbL 1.0 license.** Downloaded on 2026-12-09.
+- **Size:** 2,909,439 bytes (2.91 MB), a single CSV (`;`, UTF-8 with BOM): 12,907 rows, 26 columns,
+  130 routes (116 national), from 2018-01 to 2026-09.
+- **Why this dataset:** public and official data, different from the course labs. Its size meets the 1 to
+  5 MB constraint. The question yields a numeric ranking that is easy to check. The data has real defects
+  (section 4), which justifies a cleaning layer.
 
-| Colonne (nom API) | Type | Rôle |
+| Column (English name in silver) | Type | Role |
 |---|---|---|
-| `date` | texte `YYYY-MM` | mois, converti en `DATE` |
-| `service` | texte | `National` / `International` (fait partie de la clé) |
-| `gare_depart`, `gare_arrivee` | texte | liaison orientée |
-| `nb_train_prevu`, `nb_annulation` | entier | dénominateur : trains ayant circulé = prévus − annulés |
-| `nb_train_retard_arrivee` | entier | trains en retard à l'arrivée (seuil de 5, 10 ou 15 min selon la durée du trajet) |
-| `nb_train_retard_sup_15` (`_30`, `_60`) | entier | numérateur : trains en retard > 15 min |
-| `prct_cause_*` (×6) | réel | part des trains en retard par cause : externe, infrastructure, gestion du trafic, matériel roulant, gestion en gare, voyageurs |
-| `retard_moyen_*` (×5), `duree_moyenne`, 3 commentaires | réel / texte | contexte, non utilisés dans la métrique |
+| `month` | `YYYY-MM` text | month, converted to `DATE` |
+| `service` | text | `National` / `International` (part of the key) |
+| `departure_station`, `arrival_station` | text | directed route |
+| `planned_trains`, `cancelled_trains` | integer | denominator: trains that ran = planned − cancelled |
+| `late_arrivals` | integer | trains late on arrival (threshold of 5, 10 or 15 min depending on the journey time) |
+| `late_over_15` (`_30`, `_60`) | integer | numerator: trains late > 15 min |
+| `pct_cause_*` (×6) | real | share of late trains per cause: external, infrastructure, traffic management, rolling stock, station operations, passengers |
+| `avg_*_delay_*` (×5), `avg_journey_min`, 3 comments | real / text | context, not used in the metric |
 
-## 3. Pipeline et choix techniques
+## 3. Pipeline and technical choices
 
 ```mermaid
 flowchart LR
-  SRC[data.sncf.com<br/>CSV 2,91 Mo] -->|00_download<br/>contrôle taille + SHA-256| L[data/raw/]
-  L -->|01_upload_raw_s3<br/>boto3, md5 = ETag ?| RAW[(S3 raw/)]
+  SRC[data.sncf.com<br/>CSV 2.91 MB] -->|00_download<br/>size check + SHA-256| L[data/raw/]
+  L -->|01_upload_raw_s3<br/>boto3, md5 = ETag?| RAW[(S3 raw/)]
   RAW -->|02_clean<br/>DuckDB| SIL[(processed/silver<br/>Parquet + quality JSON)]
-  SIL -->|03_transform<br/>DuckDB SQL| GOLD[(processed/gold<br/>116 liaisons classées)]
-  RAW -->|04_verify<br/>pandas| CHK{comparaison<br/>1 856 valeurs}
+  SIL -->|03_transform<br/>DuckDB SQL| GOLD[(processed/gold<br/>116 routes ranked)]
+  RAW -->|04_verify<br/>pandas| CHK{comparison<br/>1,856 values}
   GOLD --> CHK
   SIL -->|05_benchmark| BEN[(processed/benchmark<br/>DuckDB / PySpark / pandas<br/>CSV / Parquet, x1 / x10)]
 ```
 
-- **Deux environnements, un seul code :** `--mode` ou `PIPELINE_MODE` vaut `LOCAL` (fichiers dans `data/`)
-  ou `ONYXIA` (S3 `s3://<bucket>/bigdata_project/{raw,processed}/`). Les identifiants viennent uniquement des
-  variables `AWS_*`. DuckDB reçoit un secret S3 temporaire, Spark la configuration S3A avec
-  `TemporaryAWSCredentialsProvider`, comme dans les TP. Chaque script affiche d'abord la date, le namespace
-  Kubernetes et le pod.
-- **Idempotence :** l'envoi compare le md5 local à l'ETag S3, les sorties sont réécrites, et
-  `src/run_pipeline.sh` relance tout. Un Job Kubernetes (`k8s/job-pipeline.yaml`) exécute les étapes 00 à 04
-  dans le cluster.
-- **Moteur retenu : DuckDB.** Le benchmark (tableau ci-dessous) compare la même agrégation (filtre du
-  périmètre, regroupement par liaison, collecte du résultat) sur le même contenu, 5 mesures par cas, médiane
-  en secondes. Les 3 moteurs × 2 formats × 2 échelles trouvent la même liaison en tête.
+- **Two environments, one code base:** `--mode` or `PIPELINE_MODE` is `LOCAL` (files in `data/`) or `ONYXIA`
+  (S3 `s3://<bucket>/bigdata_project/{raw,processed}/`). Credentials come only from the `AWS_*` variables.
+  DuckDB gets a temporary S3 secret, Spark the S3A configuration with `TemporaryAWSCredentialsProvider`, as in
+  the labs. Every script first prints the date, the Kubernetes namespace and the pod.
+- **Idempotence:** the upload compares the local md5 with the S3 ETag, the outputs are overwritten, and
+  `src/run_pipeline.sh` runs everything again. A Kubernetes Job (`k8s/job-pipeline.yaml`) runs steps 00 to 04
+  inside the cluster.
+- **Engine chosen: DuckDB.** The benchmark (table below) runs the same aggregation (scope filter, group by
+  route, collect the result) on the same content, 5 measures per case, median in seconds. The 3 engines × 2
+  formats × 2 scales all find the same leading route.
 
-| Échelle / format | DuckDB (PC) | pandas (PC) | PySpark (PC) | DuckDB (Onyxia) | pandas (Onyxia) | PySpark (Onyxia) |
+| Scale / format | DuckDB (PC) | pandas (PC) | PySpark (PC) | DuckDB (Onyxia) | pandas (Onyxia) | PySpark (Onyxia) |
 |---|---:|---:|---:|---:|---:|---:|
-| ×1 CSV (3,28 Mo) | 0,143 | 0,039 | 0,378 | *à compléter* | | |
-| ×1 Parquet (0,78 Mo) | **0,006** | 0,019 | 0,298 | | | |
-| ×10 CSV (32,8 Mo) | 0,225 | 0,196 | 0,355 | | | |
-| ×10 Parquet (2,2 Mo) | **0,012** | 0,061 | 0,267 | | | |
-| Démarrage de la session Spark | | | 6,9 | | | |
+| ×1 CSV (3.28 MB) | 0.118 | 0.030 | 0.373 | *to be completed* | | |
+| ×1 Parquet (0.78 MB) | **0.005** | 0.015 | 0.298 | | | |
+| ×10 CSV (32.8 MB) | 0.186 | 0.179 | 0.404 | | | |
+| ×10 Parquet (2.2 MB) | **0.012** | 0.054 | 0.232 | | | |
+| Spark session start | | | 15.0 | | | |
 
-*PC : Windows 11, 12 cœurs logiques, Java 21, fichiers locaux. Fichier : `evidence/benchmark_local.csv`.
-Onyxia : lecture depuis S3, `evidence/benchmark_onyxia.csv`.*
+*PC: Windows 11, 12 logical cores, Java 21, local files. File: `evidence/benchmark_local.csv`. Onyxia: reads
+from S3, `evidence/benchmark_onyxia.csv`.*
 
-- **Format retenu : Parquet** pour silver et gold. Il est 4,2 fois plus petit que le CSV à ×1, et DuckDB le
-  lit environ 24 fois plus vite que le CSV (0,006 s contre 0,143 s). Le CSV n'est gardé que pour le brut
-  (format de la source) et une copie lisible du gold.
-- **Alternatives écartées :**
-  - **PySpark** comme moteur principal : il est 50 fois plus lent que DuckDB sur Parquet, avec en plus 7 s de
-    démarrage de la JVM, car à 3 Mo le coût fixe d'ordonnancement domine. Il reste dans le benchmark, car son
-    temps varie peu de ×1 à ×10, alors que celui de pandas sur CSV est multiplié par 5.
-  - **pandas** pour le pipeline : il est rapide sur un petit CSV, mais il charge tout en mémoire. Il sert de
-    méthode de vérification indépendante.
-  - **dbt** : écarté, pour seulement deux modèles SQL ; les contrôles qualité sont écrits en SQL et
-    enregistrés en JSON.
-  - **Iceberg, Polaris, Trino** : écartés. Il n'y a qu'une table, ni écritures concurrentes, ni besoin de
-    retour en arrière dans l'historique, et le coût de déploiement d'un catalogue et d'un coordinateur ne se
-    justifie pas pour 3 Mo.
-  - **Apache Hop** : écarté, un pipeline graphique se versionne et se relit moins bien que des scripts.
+- **Format chosen: Parquet** for silver and gold. It is 4.2 times smaller than CSV at ×1, and DuckDB reads it
+  about 23 times faster than CSV (0.005 s against 0.118 s). CSV is kept only for the raw data (format of the
+  source) and a readable copy of gold.
+- **Alternatives rejected:**
+  - **PySpark** as the main engine: about 60 times slower than DuckDB on Parquet, plus 7 to 15 s to start the
+    JVM, because at 3 MB the fixed scheduling cost dominates. It stays in the benchmark because its time barely
+    changes from ×1 to ×10, while the time of pandas on CSV is multiplied by 6.
+  - **pandas** for the pipeline: fast on a small CSV, but it loads everything in memory. It is used as the
+    independent verification method.
+  - **dbt**: rejected for only two SQL models; the quality checks are written in SQL and stored as JSON.
+  - **Iceberg, Polaris, Trino**: rejected. There is a single table, no concurrent writes and no need to go back
+    in history, and the cost of deploying a catalog and a coordinator is not justified for 3 MB.
+  - **Apache Hop**: rejected, a graphical pipeline is harder to version and review than scripts.
 
-## 4. Qualité des données et traitements
+## 4. Data quality and processing
 
-Le détail est dans `src/quality_report.md`, les mesures dans `processed/quality/quality_checks.json`.
-Principaux constats, sur le fichier entier / sur le périmètre :
+Details are in `src/quality_report.md`, measures in `processed/quality/quality_checks.json`. Main findings, on
+the whole file / on the scope:
 
-- **Format :** 351 commentaires sur plusieurs lignes (15 425 lignes physiques pour 12 907 enregistrements),
-  BOM, en-têtes accentués, 2 colonnes vides à 100 %. Traitement : parseur CSV, renommage vers les noms de
-  l'API, suppression des colonnes vides.
-- **Doublons :** aucun sur la clé `(mois, service, départ, arrivée)`. Les 42 « doublons » trouvés sans le
-  service sont deux offres distinctes, National et International, et ne sont pas supprimés.
-- **Incohérences :**
-  - 73 / 46 lignes sans aucun train ayant circulé (avril 2020 ; par exemple PARIS NORD → DOUAI : 0 train prévu,
-    12 annulés) ;
-  - 31 / 19 lignes avec plus de trains en retard > 15 min que de trains en retard à l'arrivée ;
-  - 2 / 1 ligne avec plus de trains en retard > 15 min que de trains ayant circulé.
+- **Format:** 351 comments spanning several lines (15,425 physical lines for 12,907 records), BOM, French
+  headers with accents, 2 columns 100 % empty. Treatment: CSV parser, renaming to English snake_case names,
+  empty columns dropped.
+- **Duplicates:** none on the key `(month, service, departure, arrival)`. The 42 "duplicates" found without the
+  service are two distinct offers, National and International, and are not removed.
+- **Inconsistencies:**
+  - 73 / 46 rows where no train ran (April 2020; for example PARIS NORD → DOUAI: 0 planned, 12 cancelled);
+  - 31 / 19 rows with more trains late > 15 min than trains late on arrival;
+  - 2 / 1 row with more trains late > 15 min than trains that ran.
 
-  Ces lignes sont **exclues de la métrique** : 65 lignes du périmètre, soit 0,6 %.
-- **Valeurs impossibles :** 43 nombres négatifs de trains en retard > 30 min, et 2 135 retards moyens
-  > 15 min recopiés depuis une autre colonne. Traitement : remplacés par `NULL`. S'y ajoutent 18 retards
-  moyens aberrants, jusqu'à −472,6 min sur STRASBOURG → NANTES en décembre 2019 : signalés.
-- **Causes :** 89 / 7 lignes dont les causes ne totalisent pas 100 %. Elles sont exclues du seul calcul des
-  parts de causes, qui sont pondérées par le nombre de trains en retard.
-- **Sensibilité :** sans aucune exclusion, ou avec un seuil de 24 ou de 72 mois, le top 5 est identique.
+  These rows are **excluded from the metric**: 65 rows of the scope, i.e. 0.6 %.
+- **Impossible values:** 43 negative numbers of trains late > 30 min, and 2,135 average delays > 15 min copied
+  from another column. Treatment: set to `NULL`. In addition, 18 aberrant average delays, down to −472.6 min on
+  STRASBOURG → NANTES in December 2019: flagged.
+- **Causes:** 89 / 7 rows whose causes do not sum to 100 %. They are excluded only from the cause shares,
+  which are weighted by the number of late trains.
+- **Sensitivity:** without any exclusion, or with a threshold of 24 or 72 months, the top 5 is identical.
 
-Le silver garde les 12 907 lignes avec des colonnes `flag_*`, `corr_*` et `valide_metrique` : tout est
-traçable.
+Silver keeps the 12,907 rows with `flag_*`, `fix_*` and `valid_for_metric` columns: everything is traceable.
 
-## 5. Résultats, vérification et limites
+## 5. Results, verification and limits
 
-| Rang | Liaison | Retard > 15 min | Trains (retard / circulés) | Cause principale (part) | 2ᵉ cause |
+| Rank | Route | Late > 15 min | Trains (late / ran) | Main cause (share) | 2nd cause |
 |---:|---|---:|---:|---|---|
-| 1 | CHAMBERY CHALLES LES EAUX → PARIS LYON | **21,99 %** | 4 236 / 19 261 | gestion du trafic (36,0 %) | externes (28,4 %) |
-| 2 | LYON PART DIEU → LILLE | **21,79 %** | 5 617 / 25 778 | gestion du trafic (28,9 %) | externes (18,1 %) |
-| 3 | MARSEILLE ST CHARLES → LILLE | **21,71 %** | 3 791 / 17 465 | gestion du trafic (25,0 %) | externes (21,1 %) |
-| 4 | ANNECY → PARIS LYON | **20,02 %** | 2 591 / 12 940 | gestion du trafic (32,9 %) | externes (28,2 %) |
-| 5 | MACON LOCHE → PARIS LYON | **19,65 %** | 3 964 / 20 174 | gestion du trafic (36,3 %) | externes (25,7 %) |
+| 1 | CHAMBERY CHALLES LES EAUX → PARIS LYON | **21.99 %** | 4,236 / 19,261 | traffic management (36.0 %) | external (28.4 %) |
+| 2 | LYON PART DIEU → LILLE | **21.79 %** | 5,617 / 25,778 | traffic management (28.9 %) | external (18.1 %) |
+| 3 | MARSEILLE ST CHARLES → LILLE | **21.71 %** | 3,791 / 17,465 | traffic management (25.0 %) | external (21.1 %) |
+| 4 | ANNECY → PARIS LYON | **20.02 %** | 2,591 / 12,940 | traffic management (32.9 %) | external (28.2 %) |
+| 5 | MACON LOCHE → PARIS LYON | **19.65 %** | 3,964 / 20,174 | traffic management (36.3 %) | external (25.7 %) |
 
-- **Contexte :** la liaison médiane est à 9,75 % et la moins touchée est REIMS → PARIS EST (4,24 %).
-  Sur l'ensemble des liaisons nationales, le taux est de 11,8 % en 2018, 8,0 % en 2020 (moins de trains
-  pendant la crise sanitaire) et 10,9 % en 2025.
-- **Causes :** la gestion du trafic arrive en tête sur les 5 liaisons, alors que sur les 107 liaisons
-  classées la cause principale se répartit entre gestion du trafic (31), matériel roulant (30), causes
-  externes (26) et infrastructure (20). Les 5 liaisons empruntent toutes la LGV Sud-Est, la plus chargée.
-  C'est une hypothèse cohérente, que le jeu de données ne permet pas de démontrer.
-- **Le sens compte :** PARIS LYON → MACON LOCHE n'est qu'à 7,74 % (rang 73) et PARIS LYON → CHAMBERY à
-  12,85 % (rang 31). La médiane des liaisons vers Paris est de 8,90 %, contre 7,79 % depuis Paris : le retard
-  s'accumule le long du trajet.
-- **Vérification indépendante :** `04_verify.py` relit le CSV **brut** avec pandas, réapplique les règles
-  écrites en pandas et compare 16 métriques × 116 liaisons au gold DuckDB. Bilan : **1 856 valeurs, 0
-  différence, écart maximal 2,1·10⁻¹⁴**, top 5 identique. Un test avec une valeur volontairement faussée
-  fait bien échouer la vérification (code retour 1).
-- **Limites :**
-  1. Un même TGV compte dans plusieurs liaisons, comme le précise la SNCF. Le taux global de 9,96 % n'est donc
-     pas la régularité officielle.
-  2. La définition de « retard > 15 min » porte la mention « si liaison concurrencée par vol » et reste
-     ambiguë.
-  3. Les causes sont des pourcentages mensuels : notre pondération par le nombre de trains en retard est une
-     approximation.
-  4. Le fichier source est mis à jour chaque mois, et les résultats correspondent au téléchargement du
-     2026-12-09 (SHA-256 enregistré).
-  5. Le volume ×10 du benchmark est obtenu par réplication des lignes, ce qui rend la compression Parquet
-     optimiste.
+- **Context:** the median route is at 9.75 % and the least affected one is REIMS → PARIS EST (4.24 %). Over all
+  national routes, the rate is 11.8 % in 2018, 8.0 % in 2020 (fewer trains during the health crisis) and
+  10.9 % in 2025.
+- **Causes:** traffic management comes first on the 5 routes, whereas over the 107 ranked routes the main cause
+  is split between traffic management (31), rolling stock (30), external causes (26) and infrastructure (20).
+  The 5 routes all use the LGV Sud-Est, the busiest high-speed line. This is a consistent hypothesis that the
+  dataset cannot prove.
+- **Direction matters:** PARIS LYON → MACON LOCHE is only at 7.74 % (rank 73) and PARIS LYON → CHAMBERY at
+  12.85 % (rank 31). The median of routes towards Paris is 8.90 %, against 7.79 % from Paris: delays build up
+  along the journey.
+- **Independent verification:** `04_verify.py` reads the **raw** CSV again with pandas, re-applies the rules
+  written in pandas and compares 16 metrics × 116 routes with the DuckDB gold. Result: **1,856 values,
+  0 difference, maximum gap 2.1·10⁻¹⁴**, same top 5. A test with a deliberately wrong value does make the
+  verification fail (exit code 1).
+- **Limits:**
+  1. The same TGV counts in several routes, as SNCF points out. The pooled rate of 9.96 % is therefore not the
+     official punctuality.
+  2. The definition of "late > 15 min" carries the note "if the route competes with flights" and remains
+     ambiguous.
+  3. Causes are monthly percentages: weighting them by the number of late trains is an approximation.
+  4. The source file is updated every month, and the results match the download of 2026-12-09 (SHA-256
+     recorded).
+  5. The ×10 volume of the benchmark is obtained by replicating rows, which makes Parquet compression
+     optimistic.
 
-## 6. Avec un dataset 100 fois plus gros
+## 6. With a dataset 100 times larger
 
-100 × 2,9 Mo, soit environ 290 Mo et 1,3 million de lignes, cela reste une machine, mais certains choix
-changeraient :
-1. **Format dès l'ingestion :** convertir le brut en Parquet partitionné par année et par mois dès le
-   bronze. Le CSV est le goulot d'étranglement : 15 fois plus volumineux à ×10, et le temps de pandas sur
-   CSV est multiplié par 5 de ×1 à ×10.
-2. **Traitement incrémental :** la source ajoute un mois par mois. Le plus simple serait une table Iceberg
-   partitionnée par mois, avec `MERGE` pour absorber les révisions de la SNCF, et un CronJob Kubernetes
-   mensuel au lieu de tout recalculer.
-3. **Moteur :** DuckDB suffit encore à 290 Mo, car il traite les données hors mémoire. À partir de quelques
-   dizaines de Go, ou avec plusieurs utilisateurs, Spark sur Kubernetes devient pertinent : son coût fixe,
-   environ 0,3 s par requête et 7 s de démarrage, devient négligeable, et Trino pourrait servir les requêtes
-   interactives.
-4. **Vérification :** la méthode pandas, qui charge tout en mémoire, ne tiendrait plus. On comparerait
-   DuckDB et Spark, ou pandas sur un échantillon de liaisons.
-5. **Transferts S3 :** envoi en plusieurs parties (boto3 `upload_file`) ou `s5cmd` pour de nombreux
-   fichiers.
+100 × 2.9 MB, i.e. about 290 MB and 1.3 million rows, still fits on one machine, but some choices would
+change:
+1. **Format at ingestion:** convert the raw data to Parquet partitioned by year and month from bronze on. CSV
+   is the bottleneck: 15 times larger at ×10, and the time of pandas on CSV is multiplied by 6 from ×1 to ×10.
+2. **Incremental processing:** the source adds one month at a time. The simplest option would be an Iceberg
+   table partitioned by month, with `MERGE` to absorb SNCF revisions, and a monthly Kubernetes CronJob instead
+   of recomputing everything.
+3. **Engine:** DuckDB is still enough at 290 MB, since it processes data out of memory. From a few tens of GB,
+   or with several users, Spark on Kubernetes becomes relevant: its fixed cost, about 0.3 s per query and 7 to
+   15 s to start, becomes negligible, and Trino could serve interactive queries.
+4. **Verification:** the pandas method, which loads everything in memory, would no longer fit. We would compare
+   DuckDB with Spark, or use pandas on a sample of routes.
+5. **S3 transfers:** multipart upload (boto3 `upload_file`) or `s5cmd` for many files.
 
-## 7. Captures et dépôt
+## 7. Screenshots and repository
 
-Captures dans `evidence/` (procédure dans `ONYXIA_RUN.md`) :
-- 01 : environnement (date, namespace) ;
-- 02 : clonage et installation ;
-- 03 : téléchargement ;
-- 04 : envoi du brut ;
-- 05 : bucket `raw/` ;
-- 06 : nettoyage et contrôles qualité ;
-- 07 : top 5 ;
-- 08 : vérification OK ;
-- 09 : benchmark ;
-- 10 : bucket `processed/` ;
-- 11 : extrait du gold ;
-- 12 : relance idempotente ;
-- 13 : Job Kubernetes.
+Screenshots in `evidence/`:
+- 01: environment (date, namespace);
+- 02: clone and installation;
+- 03: download;
+- 04: raw data upload;
+- 05: `raw/` bucket;
+- 06: cleaning and quality checks;
+- 07: top 5;
+- 08: verification OK;
+- 09: benchmark;
+- 10: `processed/` bucket;
+- 11: extract of gold;
+- 12: idempotent run;
+- 13: Kubernetes Job.
 
-Dépôt public : <https://github.com/blaster28/final-project-bigdata>.
+Public repository: <https://github.com/blaster28/final-project-bigdata>.
