@@ -41,6 +41,49 @@ DATASET = {
 RAW_FILE = "regularite-mensuelle-tgv-aqst.csv"
 RAW_METADATA_FILE = "regularite-mensuelle-tgv-aqst.metadata.json"
 
+# Raw CSV header (labels) -> official field names of the SNCF API (snake_case, ASCII)
+COLUMNS = {
+    "Date": "date",
+    "Service": "service",
+    "Gare de départ": "gare_depart",
+    "Gare d'arrivée": "gare_arrivee",
+    "Durée moyenne du trajet": "duree_moyenne",
+    "Nombre de circulations prévues": "nb_train_prevu",
+    "Nombre de trains annulés": "nb_annulation",
+    "Commentaire annulations": "commentaire_annulation",
+    "Nombre de trains en retard au départ": "nb_train_depart_retard",
+    "Retard moyen des trains en retard au départ": "retard_moyen_depart",
+    "Retard moyen de tous les trains au départ": "retard_moyen_tous_trains_depart",
+    "Commentaire retards au départ": "commentaire_retards_depart",
+    "Nombre de trains en retard à l'arrivée": "nb_train_retard_arrivee",
+    "Retard moyen des trains en retard à l'arrivée": "retard_moyen_arrivee",
+    "Retard moyen de tous les trains à l'arrivée": "retard_moyen_tous_trains_arrivee",
+    "Commentaire retards à l'arrivée": "commentaires_retard_arrivee",
+    "Nombre trains en retard > 15min": "nb_train_retard_sup_15",
+    "Retard moyen trains en retard > 15 (si liaison concurrencée par vol)": "retard_moyen_trains_retard_sup15",
+    "Nombre trains en retard > 30min": "nb_train_retard_sup_30",
+    "Nombre trains en retard > 60min": "nb_train_retard_sup_60",
+    "Prct retard pour causes externes": "prct_cause_externe",
+    "Prct retard pour cause infrastructure": "prct_cause_infra",
+    "Prct retard pour cause gestion trafic": "prct_cause_gestion_trafic",
+    "Prct retard pour cause matériel roulant": "prct_cause_materiel_roulant",
+    "Prct retard pour cause gestion en gare et réutilisation de matériel": "prct_cause_gestion_gare",
+    "Prct retard pour cause prise en compte voyageurs (affluence, gestions PSH, correspondances)":
+        "prct_cause_prise_en_charge_voyageurs",
+}
+INT_COLUMNS = [
+    "duree_moyenne", "nb_train_prevu", "nb_annulation", "nb_train_depart_retard", "nb_train_retard_arrivee",
+    "nb_train_retard_sup_15", "nb_train_retard_sup_30", "nb_train_retard_sup_60",
+]
+CAUSE_COLUMNS = [
+    "prct_cause_externe", "prct_cause_infra", "prct_cause_gestion_trafic",
+    "prct_cause_materiel_roulant", "prct_cause_gestion_gare", "prct_cause_prise_en_charge_voyageurs",
+]
+DOUBLE_COLUMNS = [
+    "retard_moyen_depart", "retard_moyen_tous_trains_depart", "retard_moyen_arrivee",
+    "retard_moyen_tous_trains_arrivee", "retard_moyen_trains_retard_sup15", *CAUSE_COLUMNS,
+]
+
 # Outputs (relative to processed/)
 SILVER_FILE = "silver/regularite_tgv_clean.parquet"
 QUALITY_FILE = "quality/quality_checks.json"
@@ -55,8 +98,11 @@ BENCHMARK_FILE = "benchmark/benchmark_results.csv"
 PERIOD_START = "2018-01-01"
 PERIOD_END = "2025-12-01"
 SERVICE = "National"
-MIN_MONTHS = 48  # a route must be observed at least 48 months out of 96 to be ranked
+MIN_MONTHS = 48  # a route must have at least 48 valid months out of 96 to be ranked
 TOP_N = 5
+CAUSE_SUM_TOLERANCE = 1.0  # cause percentages must sum to 100 +/- 1
+ABERRANT_MEAN_DELAY = -30.0  # mean delay of all trains below -30 min (30 min early on average): aberrant
+MAX_DURATION_MIN = 600  # a TGV route above 10 h on average: aberrant
 
 
 def now_utc() -> datetime.datetime:
