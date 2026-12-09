@@ -1,7 +1,7 @@
 [project]
 name = "bigdata-project"
 version = "0.1.0"
-description = "Régularité des TGV par liaison (SNCF, 2018-2025) : pipeline DuckDB / PySpark sur le stockage S3 d'Onyxia"
+description = "TGV punctuality by route (SNCF, 2018-2025): DuckDB / PySpark pipeline on the Onyxia S3 storage"
 readme = "README.md"
 authors = [
     { name = "LIN Johan" },

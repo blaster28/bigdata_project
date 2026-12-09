@@ -1,6 +1,6 @@
-# Données téléchargées ou produites (récupérées par src/00_download.py)
+# Downloaded or produced data (fetched by src/00_download.py)
 data/
-# Secrets et identifiants : jamais dans le dépôt
+# Secrets and credentials: never in the repository
 .env
 .env.*
 *.pem
@@ -13,7 +13,7 @@ __pycache__/
 spark-warehouse/
 metastore_db/
 derby.log
-# Éditeurs et système
+# Editors and operating system
 .vscode/
 .idea/
 .DS_Store
