@@ -26,10 +26,11 @@ LOCAL_DATA_DIR = REPO_ROOT / "data"
 EVIDENCE_DIR = REPO_ROOT / "evidence"
 PROJECT_PREFIX = "bigdata_project"
 
-# Source dataset
+# Source dataset (official French title, English translation)
 DATASET = {
     "name": "Régularité mensuelle TGV par liaisons",
-    "producer": "SNCF Voyageurs (données AQST)",
+    "name_en": "Monthly TGV punctuality by route",
+    "producer": "SNCF Voyageurs (AQST data)",
     "page": "https://www.data.gouv.fr/datasets/regularite-mensuelle-tgv-par-liaisons",
     "url": (
         "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/"
@@ -41,55 +42,61 @@ DATASET = {
 RAW_FILE = "regularite-mensuelle-tgv-aqst.csv"
 RAW_METADATA_FILE = "regularite-mensuelle-tgv-aqst.metadata.json"
 
-# Raw CSV header (labels) -> official field names of the SNCF API (snake_case, ASCII)
+# Raw CSV header (French labels of the source) -> English snake_case column names used from silver onwards
 COLUMNS = {
-    "Date": "date",
+    "Date": "month",
     "Service": "service",
-    "Gare de départ": "gare_depart",
-    "Gare d'arrivée": "gare_arrivee",
-    "Durée moyenne du trajet": "duree_moyenne",
-    "Nombre de circulations prévues": "nb_train_prevu",
-    "Nombre de trains annulés": "nb_annulation",
-    "Commentaire annulations": "commentaire_annulation",
-    "Nombre de trains en retard au départ": "nb_train_depart_retard",
-    "Retard moyen des trains en retard au départ": "retard_moyen_depart",
-    "Retard moyen de tous les trains au départ": "retard_moyen_tous_trains_depart",
-    "Commentaire retards au départ": "commentaire_retards_depart",
-    "Nombre de trains en retard à l'arrivée": "nb_train_retard_arrivee",
-    "Retard moyen des trains en retard à l'arrivée": "retard_moyen_arrivee",
-    "Retard moyen de tous les trains à l'arrivée": "retard_moyen_tous_trains_arrivee",
-    "Commentaire retards à l'arrivée": "commentaires_retard_arrivee",
-    "Nombre trains en retard > 15min": "nb_train_retard_sup_15",
-    "Retard moyen trains en retard > 15 (si liaison concurrencée par vol)": "retard_moyen_trains_retard_sup15",
-    "Nombre trains en retard > 30min": "nb_train_retard_sup_30",
-    "Nombre trains en retard > 60min": "nb_train_retard_sup_60",
-    "Prct retard pour causes externes": "prct_cause_externe",
-    "Prct retard pour cause infrastructure": "prct_cause_infra",
-    "Prct retard pour cause gestion trafic": "prct_cause_gestion_trafic",
-    "Prct retard pour cause matériel roulant": "prct_cause_materiel_roulant",
-    "Prct retard pour cause gestion en gare et réutilisation de matériel": "prct_cause_gestion_gare",
+    "Gare de départ": "departure_station",
+    "Gare d'arrivée": "arrival_station",
+    "Durée moyenne du trajet": "avg_journey_min",
+    "Nombre de circulations prévues": "planned_trains",
+    "Nombre de trains annulés": "cancelled_trains",
+    "Commentaire annulations": "cancellation_comment",
+    "Nombre de trains en retard au départ": "late_departures",
+    "Retard moyen des trains en retard au départ": "avg_departure_delay_late_min",
+    "Retard moyen de tous les trains au départ": "avg_departure_delay_all_min",
+    "Commentaire retards au départ": "departure_delay_comment",
+    "Nombre de trains en retard à l'arrivée": "late_arrivals",
+    "Retard moyen des trains en retard à l'arrivée": "avg_arrival_delay_late_min",
+    "Retard moyen de tous les trains à l'arrivée": "avg_arrival_delay_all_min",
+    "Commentaire retards à l'arrivée": "arrival_delay_comment",
+    "Nombre trains en retard > 15min": "late_over_15",
+    "Retard moyen trains en retard > 15 (si liaison concurrencée par vol)": "avg_delay_late_over_15_min",
+    "Nombre trains en retard > 30min": "late_over_30",
+    "Nombre trains en retard > 60min": "late_over_60",
+    "Prct retard pour causes externes": "pct_cause_external",
+    "Prct retard pour cause infrastructure": "pct_cause_infrastructure",
+    "Prct retard pour cause gestion trafic": "pct_cause_traffic_management",
+    "Prct retard pour cause matériel roulant": "pct_cause_rolling_stock",
+    "Prct retard pour cause gestion en gare et réutilisation de matériel": "pct_cause_station_operations",
     "Prct retard pour cause prise en compte voyageurs (affluence, gestions PSH, correspondances)":
-        "prct_cause_prise_en_charge_voyageurs",
+        "pct_cause_passengers",
 }
 INT_COLUMNS = [
-    "duree_moyenne", "nb_train_prevu", "nb_annulation", "nb_train_depart_retard", "nb_train_retard_arrivee",
-    "nb_train_retard_sup_15", "nb_train_retard_sup_30", "nb_train_retard_sup_60",
+    "avg_journey_min", "planned_trains", "cancelled_trains", "late_departures", "late_arrivals",
+    "late_over_15", "late_over_30", "late_over_60",
 ]
 CAUSE_COLUMNS = [
-    "prct_cause_externe", "prct_cause_infra", "prct_cause_gestion_trafic",
-    "prct_cause_materiel_roulant", "prct_cause_gestion_gare", "prct_cause_prise_en_charge_voyageurs",
+    "pct_cause_external", "pct_cause_infrastructure", "pct_cause_traffic_management",
+    "pct_cause_rolling_stock", "pct_cause_station_operations", "pct_cause_passengers",
 ]
 DOUBLE_COLUMNS = [
-    "retard_moyen_depart", "retard_moyen_tous_trains_depart", "retard_moyen_arrivee",
-    "retard_moyen_tous_trains_arrivee", "retard_moyen_trains_retard_sup15", *CAUSE_COLUMNS,
+    "avg_departure_delay_late_min", "avg_departure_delay_all_min", "avg_arrival_delay_late_min",
+    "avg_arrival_delay_all_min", "avg_delay_late_over_15_min", *CAUSE_COLUMNS,
 ]
 
+
+def share_column(cause_column: str) -> str:
+    """pct_cause_external -> share_external (weighted share of a cause in the gold table)."""
+    return "share_" + cause_column.removeprefix("pct_cause_")
+
+
 # Outputs (relative to processed/)
-SILVER_FILE = "silver/regularite_tgv_clean.parquet"
+SILVER_FILE = "silver/tgv_punctuality_clean.parquet"
 QUALITY_FILE = "quality/quality_checks.json"
-GOLD_FILE = "gold/liaisons_retard15_2018_2025.parquet"
-GOLD_CSV_FILE = "gold/liaisons_retard15_2018_2025.csv"
-GOLD_YEARLY_FILE = "gold/top5_retard15_par_annee.csv"
+GOLD_FILE = "gold/routes_late15_2018_2025.parquet"
+GOLD_CSV_FILE = "gold/routes_late15_2018_2025.csv"
+GOLD_YEARLY_FILE = "gold/top5_late15_by_year.csv"
 VERIFY_FILE = "verification/verification_pandas_vs_duckdb.csv"
 VERIFY_SUMMARY_FILE = "verification/verification_summary.json"
 BENCHMARK_FILE = "benchmark/benchmark_results.csv"
@@ -110,10 +117,10 @@ def now_utc() -> datetime.datetime:
 
 
 def kubernetes_namespace() -> tuple[str, str]:
-    """Return (namespace, source) or ("indisponible", reason)."""
+    """Return (namespace, source) or ("unavailable", reason)."""
     value = os.environ.get("KUBERNETES_NAMESPACE")
     if value:
-        return value, "variable KUBERNETES_NAMESPACE"
+        return value, "KUBERNETES_NAMESPACE variable"
     sa_file = Path("/var/run/secrets/kubernetes.io/serviceaccount/namespace")
     if sa_file.exists():
         return sa_file.read_text().strip(), str(sa_file)
@@ -127,7 +134,7 @@ def kubernetes_namespace() -> tuple[str, str]:
                 return out, "kubectl config view"
         except (subprocess.SubprocessError, OSError):
             pass
-    return "indisponible", "exécution hors Kubernetes"
+    return "unavailable", "not running on Kubernetes"
 
 
 def parse_args(description: str, extra=None) -> argparse.Namespace:
@@ -137,7 +144,7 @@ def parse_args(description: str, extra=None) -> argparse.Namespace:
         type=str.upper,
         choices=["LOCAL", "ONYXIA"],
         default=os.environ.get("PIPELINE_MODE", "LOCAL").upper(),
-        help="LOCAL: fichiers dans data/ ; ONYXIA: lecture/écriture sur S3 (défaut: $PIPELINE_MODE ou LOCAL)",
+        help="LOCAL: files in data/; ONYXIA: read/write on S3 (default: $PIPELINE_MODE, else LOCAL)",
     )
     if extra:
         extra(parser)
@@ -155,7 +162,7 @@ class Config:
             return cls(mode="LOCAL")
         bucket = os.environ.get("S3_BUCKET") or os.environ.get("KUBERNETES_NAMESPACE")
         if not bucket:
-            sys.exit("ERREUR: mode ONYXIA sans bucket. Définir S3_BUCKET (ou KUBERNETES_NAMESPACE).")
+            sys.exit("ERROR: ONYXIA mode without a bucket. Set S3_BUCKET (or KUBERNETES_NAMESPACE).")
         return cls(mode="ONYXIA", bucket=bucket)
 
     @property
@@ -189,10 +196,10 @@ def banner(script: str, cfg: Config) -> None:
     namespace, source = kubernetes_namespace()
     lines = [
         f"Script        : {script}",
-        f"Date/heure    : {local:%Y-%m-%d %H:%M:%S %Z} (UTC {now_utc():%Y-%m-%d %H:%M:%S})",
-        f"Namespace K8s : {namespace} ({source})",
-        f"Hôte / pod    : {os.environ.get('HOSTNAME') or socket.gethostname()}",
-        f"Mode          : {cfg.mode}" + (f" (bucket {cfg.bucket})" if cfg.is_s3 else " (fichiers locaux data/)"),
+        f"Date/time     : {local:%Y-%m-%d %H:%M:%S %Z} (UTC {now_utc():%Y-%m-%d %H:%M:%S})",
+        f"K8s namespace : {namespace} ({source})",
+        f"Host / pod    : {os.environ.get('HOSTNAME') or socket.gethostname()}",
+        f"Mode          : {cfg.mode}" + (f" (bucket {cfg.bucket})" if cfg.is_s3 else " (local files in data/)"),
         f"Raw           : {cfg.raw()}",
         f"Processed     : {cfg.processed()}",
         f"Python        : {platform.python_version()} ({platform.system()} {platform.machine()})",
@@ -213,7 +220,7 @@ def s3_endpoint_url() -> str:
             return os.environ[var].rstrip("/")
     host = os.environ.get("AWS_S3_ENDPOINT")
     if not host:
-        sys.exit("ERREUR: endpoint S3 inconnu. Définir AWS_S3_ENDPOINT (fourni par Onyxia).")
+        sys.exit("ERROR: unknown S3 endpoint. Set AWS_S3_ENDPOINT (provided by Onyxia).")
     return host.rstrip("/") if host.startswith("http") else f"https://{host.rstrip('/')}"
 
 
@@ -293,7 +300,8 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _sql_str(value: str) -> str:
+def sql_str(value: str) -> str:
+    """SQL string literal with escaped quotes."""
     return "'" + value.replace("'", "''") + "'"
 
 
@@ -310,21 +318,21 @@ def duckdb_connect(cfg: Config):
         endpoint = s3_endpoint_url()
         options = {
             "TYPE": "s3",
-            "KEY_ID": _sql_str(os.environ["AWS_ACCESS_KEY_ID"]),
-            "SECRET": _sql_str(os.environ["AWS_SECRET_ACCESS_KEY"]),
-            "ENDPOINT": _sql_str(endpoint.split("://", 1)[1]),
+            "KEY_ID": sql_str(os.environ["AWS_ACCESS_KEY_ID"]),
+            "SECRET": sql_str(os.environ["AWS_SECRET_ACCESS_KEY"]),
+            "ENDPOINT": sql_str(endpoint.split("://", 1)[1]),
             "USE_SSL": "true" if endpoint.startswith("https") else "false",
             "URL_STYLE": "'path'",
-            "REGION": _sql_str(s3_region()),
+            "REGION": sql_str(s3_region()),
             # Scope longer than the one of the Onyxia persistent secret: this secret wins
-            "SCOPE": _sql_str(f"s3://{cfg.bucket}"),
+            "SCOPE": sql_str(f"s3://{cfg.bucket}"),
         }
         if os.environ.get("AWS_SESSION_TOKEN"):
-            options["SESSION_TOKEN"] = _sql_str(os.environ["AWS_SESSION_TOKEN"])
+            options["SESSION_TOKEN"] = sql_str(os.environ["AWS_SESSION_TOKEN"])
         body = ", ".join(f"{k} {v}" for k, v in options.items())
         con.execute(f"CREATE OR REPLACE SECRET bigdata_project_s3 ({body})")
     else:
-        print("Info: AWS_ACCESS_KEY_ID absent, DuckDB utilise le secret persistant d'Onyxia (s3_onyxia_connection).")
+        print("Info: AWS_ACCESS_KEY_ID not set, DuckDB uses the Onyxia persistent secret (s3_onyxia_connection).")
     return con
 
 
@@ -348,6 +356,7 @@ def java_major_version() -> int | None:
         return None
     return int(parts[1]) if parts[0] == "1" and len(parts) > 1 else int(parts[0])
 
+
 def _import_pyspark() -> None:
     """Use the pyspark of the venv (local), otherwise the one of the image ($SPARK_HOME/python)."""
     try:
@@ -367,7 +376,7 @@ def spark_session(cfg: Config, app_name: str):
     major = java_major_version()
     if major is None or major < 17:
         # Spark 4 needs Java 17+; with an older JVM the session start can hang instead of failing
-        raise RuntimeError(f"Java 17 ou plus requis par Spark 4 (trouvé : {major or 'aucun'})")
+        raise RuntimeError(f"Spark 4 requires Java 17 or later (found: {major or 'none'})")
     _import_pyspark()
     from pyspark.sql import SparkSession
 

@@ -25,10 +25,10 @@ def main() -> None:
     raw_file = common.local_raw_path(common.RAW_FILE)
     meta_file = common.local_raw_path(common.RAW_METADATA_FILE)
     if not raw_file.exists() or not meta_file.exists():
-        sys.exit("ERREUR: données brutes absentes, lancer d'abord src/00_download.py")
+        sys.exit("ERROR: raw data missing, run src/00_download.py first")
 
     if not cfg.is_s3:
-        print(f"Mode LOCAL : pas d'envoi S3, les données brutes restent dans {raw_file.parent}")
+        print(f"LOCAL mode: nothing sent to S3, the raw data stays in {raw_file.parent}")
         for path in sorted(raw_file.parent.iterdir()):
             print(f"  {path.stat().st_size:>10}  {path.name}")
         return
@@ -43,7 +43,7 @@ def main() -> None:
         except ClientError:
             remote_etag = None
         if remote_etag == local_md5:
-            print(f"Déjà présent et identique (md5 {local_md5}) : s3://{bucket}/{key}")
+            print(f"Already present and identical (md5 {local_md5}): s3://{bucket}/{key}")
             continue
         s3.put_object(
             Bucket=bucket,
@@ -58,9 +58,9 @@ def main() -> None:
                 "sha256": metadata["sha256"],
             },
         )
-        print(f"Envoyé : {path.name} -> s3://{bucket}/{key} ({path.stat().st_size} octets)")
+        print(f"Uploaded: {path.name} -> s3://{bucket}/{key} ({path.stat().st_size} bytes)")
 
-    print(f"\nContenu de s3://{cfg.bucket}/{common.PROJECT_PREFIX}/raw/ :")
+    print(f"\nContent of s3://{cfg.bucket}/{common.PROJECT_PREFIX}/raw/:")
     listing = s3.list_objects_v2(Bucket=cfg.bucket, Prefix=f"{common.PROJECT_PREFIX}/raw/")
     for obj in listing.get("Contents", []):
         print(f"  {obj['LastModified']:%Y-%m-%d %H:%M:%S}  {obj['Size']:>10}  {obj['Key']}")

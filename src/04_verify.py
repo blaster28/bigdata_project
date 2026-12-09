@@ -15,11 +15,11 @@ import pandas as pd
 import common
 
 TOLERANCE = 1e-9
-KEY = ["gare_depart", "gare_arrivee"]
-INT_METRICS = ["nb_mois_valides", "trains_prevus", "trains_annules", "trains_circules", "trains_retard_15"]
+KEY = ["departure_station", "arrival_station"]
+INT_METRICS = ["valid_months", "planned_trains", "cancelled_trains", "trains_run", "late_over_15"]
 FLOAT_METRICS = [
-    "taux_retard_15_pct", "taux_annulation_pct", "part_cause_principale_pct",
-    *[f"part_{c.removeprefix('prct_')}" for c in common.CAUSE_COLUMNS],
+    "late15_rate_pct", "cancellation_rate_pct", "main_cause_share_pct",
+    *[common.share_column(c) for c in common.CAUSE_COLUMNS],
 ]
 
 
@@ -32,46 +32,46 @@ def pandas_gold(raw_bytes: bytes) -> pd.DataFrame:
     # Scope: national service, months 2018-01 to 2025-12 (comparison of "YYYY-MM" strings)
     scope = df[
         (df["service"] == common.SERVICE)
-        & (df["date"] >= common.PERIOD_START[:7])
-        & (df["date"] <= common.PERIOD_END[:7])
+        & (df["month"] >= common.PERIOD_START[:7])
+        & (df["month"] <= common.PERIOD_END[:7])
     ].copy()
-    scope["circ"] = scope["nb_train_prevu"] - scope["nb_annulation"]
+    scope["ran"] = scope["planned_trains"] - scope["cancelled_trains"]
     valid = scope[
-        (scope["circ"] > 0)
-        & (scope["nb_train_retard_sup_15"] <= scope["circ"])
-        & (scope["nb_train_retard_sup_15"] <= scope["nb_train_retard_arrivee"])
+        (scope["ran"] > 0)
+        & (scope["late_over_15"] <= scope["ran"])
+        & (scope["late_over_15"] <= scope["late_arrivals"])
     ].copy()
 
     agg = valid.groupby(KEY).agg(
-        nb_mois_valides=("date", "count"),
-        trains_prevus=("nb_train_prevu", "sum"),
-        trains_annules=("nb_annulation", "sum"),
-        trains_circules=("circ", "sum"),
-        trains_retard_15=("nb_train_retard_sup_15", "sum"),
+        valid_months=("month", "count"),
+        planned_trains=("planned_trains", "sum"),
+        cancelled_trains=("cancelled_trains", "sum"),
+        trains_run=("ran", "sum"),
+        late_over_15=("late_over_15", "sum"),
     )
-    agg["taux_retard_15_pct"] = 100 * agg["trains_retard_15"] / agg["trains_circules"]
-    agg["taux_annulation_pct"] = 100 * agg["trains_annules"] / agg["trains_prevus"]
+    agg["late15_rate_pct"] = 100 * agg["late_over_15"] / agg["trains_run"]
+    agg["cancellation_rate_pct"] = 100 * agg["cancelled_trains"] / agg["planned_trains"]
 
     cause_sum = valid[common.CAUSE_COLUMNS].fillna(0).sum(axis=1)
     with_causes = valid[
-        (valid["nb_train_retard_arrivee"] > 0) & ((cause_sum - 100).abs() <= common.CAUSE_SUM_TOLERANCE)
+        (valid["late_arrivals"] > 0) & ((cause_sum - 100).abs() <= common.CAUSE_SUM_TOLERANCE)
     ]
-    parts = {}
+    shares = {}
     for col in common.CAUSE_COLUMNS:
-        weighted = (with_causes[col] * with_causes["nb_train_retard_arrivee"]).groupby(
+        weighted = (with_causes[col] * with_causes["late_arrivals"]).groupby(
             [with_causes[k] for k in KEY]).sum()
-        weights = with_causes.groupby(KEY)["nb_train_retard_arrivee"].sum()
-        parts[f"part_{col.removeprefix('prct_')}"] = weighted / weights
-    parts = pd.DataFrame(parts)
-    ordered = parts[sorted(parts.columns)]  # same tie-break as the SQL: highest share, then cause name
-    parts["cause_principale_code"] = ordered.idxmax(axis=1)
-    parts["part_cause_principale_pct"] = ordered.max(axis=1)
+        weights = with_causes.groupby(KEY)["late_arrivals"].sum()
+        shares[common.share_column(col)] = weighted / weights
+    shares = pd.DataFrame(shares)
+    ordered = shares[sorted(shares.columns)]  # same tie-break as the SQL: highest share, then cause name
+    shares["main_cause_code"] = ordered.idxmax(axis=1)
+    shares["main_cause_share_pct"] = ordered.max(axis=1)
 
-    result = agg.join(parts, how="left").reset_index()
-    result["eligible_classement"] = result["nb_mois_valides"] >= common.MIN_MONTHS
-    ranked = result[result["eligible_classement"]].sort_values(
-        ["taux_retard_15_pct", "gare_depart", "gare_arrivee"], ascending=[False, True, True])
-    result["rang"] = pd.Series(range(1, len(ranked) + 1), index=ranked.index)
+    result = agg.join(shares, how="left").reset_index()
+    result["ranked"] = result["valid_months"] >= common.MIN_MONTHS
+    ranked = result[result["ranked"]].sort_values(
+        ["late15_rate_pct", "departure_station", "arrival_station"], ascending=[False, True, True])
+    result["rank"] = pd.Series(range(1, len(ranked) + 1), index=ranked.index)
     return result
 
 
@@ -81,67 +81,68 @@ def main() -> None:
     common.banner("04_verify.py", cfg)
 
     raw_uri, gold_uri = cfg.raw(common.RAW_FILE), cfg.processed(common.GOLD_FILE)
-    print(f"Méthode A (pandas)     : recalcul depuis {raw_uri}")
-    print(f"Méthode B (DuckDB SQL) : table finale {gold_uri}")
+    print(f"Method A (pandas)     : recomputed from {raw_uri}")
+    print(f"Method B (DuckDB SQL) : final table {gold_uri}")
     expected = pandas_gold(common.read_bytes(raw_uri))
     actual = pd.read_parquet(io.BytesIO(common.read_bytes(gold_uri)))
 
     merged = expected.merge(actual, on=KEY, how="outer", suffixes=("_pandas", "_duckdb"), indicator=True)
     only_one_side = int((merged["_merge"] != "both").sum())
     rows, failures = [], 0
-    for metric in INT_METRICS + FLOAT_METRICS + ["rang", "cause_principale_code"]:
+    for metric in INT_METRICS + FLOAT_METRICS + ["rank", "main_cause_code"]:
         a, b = merged[f"{metric}_pandas"], merged[f"{metric}_duckdb"]
         for i in merged.index:
             va, vb = a[i], b[i]
-            if metric == "cause_principale_code":
+            if metric == "main_cause_code":
                 ok, diff = (va == vb) or (pd.isna(va) and pd.isna(vb)), None
             elif pd.isna(va) or pd.isna(vb):
                 ok, diff = pd.isna(va) and pd.isna(vb), None
             else:
                 diff = abs(float(va) - float(vb))
-                ok = diff == 0 if metric in INT_METRICS + ["rang"] else diff <= TOLERANCE
+                ok = diff == 0 if metric in INT_METRICS + ["rank"] else diff <= TOLERANCE
             failures += not ok
             rows.append({
-                "gare_depart": merged.at[i, "gare_depart"], "gare_arrivee": merged.at[i, "gare_arrivee"],
-                "metrique": metric, "valeur_pandas": va, "valeur_duckdb": vb, "ecart_absolu": diff, "identique": ok,
+                "departure_station": merged.at[i, "departure_station"],
+                "arrival_station": merged.at[i, "arrival_station"],
+                "metric": metric, "pandas_value": va, "duckdb_value": vb, "abs_difference": diff, "identical": ok,
             })
     report = pd.DataFrame(rows)
-    max_diff = report["ecart_absolu"].dropna().max()
+    max_diff = report["abs_difference"].dropna().max()
 
     def top(df):
-        df = df[df["rang"] <= common.TOP_N].sort_values("rang")
-        return [f"{r.gare_depart} -> {r.gare_arrivee}" for r in df.itertuples()]
+        df = df[df["rank"] <= common.TOP_N].sort_values("rank")
+        return [f"{r.departure_station} -> {r.arrival_station}" for r in df.itertuples()]
 
     top_pandas, top_duckdb = top(expected), top(actual)
-    status = "OK" if failures == 0 and only_one_side == 0 and top_pandas == top_duckdb else "ECHEC"
+    status = "OK" if failures == 0 and only_one_side == 0 and top_pandas == top_duckdb else "FAILED"
     summary = {
-        "verifie_le_utc": common.now_utc().isoformat(timespec="seconds"),
-        "statut": status,
-        "liaisons_pandas": len(expected),
-        "liaisons_duckdb": len(actual),
-        "liaisons_presentes_d_un_seul_cote": only_one_side,
-        "valeurs_comparees": len(report),
-        "valeurs_differentes": failures,
-        "ecart_absolu_max": max_diff,
-        "tolerance_flottants": TOLERANCE,
+        "verified_at_utc": common.now_utc().isoformat(timespec="seconds"),
+        "status": status,
+        "routes_pandas": len(expected),
+        "routes_duckdb": len(actual),
+        "routes_on_one_side_only": only_one_side,
+        "compared_values": len(report),
+        "different_values": failures,
+        "max_abs_difference": max_diff,
+        "float_tolerance": TOLERANCE,
         "top5_pandas": top_pandas,
         "top5_duckdb": top_duckdb,
     }
     common.write_csv(cfg.processed(common.VERIFY_FILE), report)
     common.write_json(cfg.processed(common.VERIFY_SUMMARY_FILE), summary)
 
-    print(f"\n{'Rang':<5}{'Liaison':<45}{'pandas (%)':>14}{'DuckDB (%)':>14}{'écart':>11}")
+    print(f"\n{'Rank':<5}{'Route':<45}{'pandas (%)':>14}{'DuckDB (%)':>14}{'diff':>11}")
     for rank in range(1, common.TOP_N + 1):
-        a = expected[expected["rang"] == rank].iloc[0]
-        b = actual[actual["rang"] == rank].iloc[0]
-        print(f"{rank:<5}{a.gare_depart + ' -> ' + a.gare_arrivee:<45}{a.taux_retard_15_pct:>14.6f}"
-              f"{b.taux_retard_15_pct:>14.6f}{abs(a.taux_retard_15_pct - b.taux_retard_15_pct):>11.1e}")
-    print(f"\nLiaisons : pandas {len(expected)}, DuckDB {len(actual)}, d'un seul côté : {only_one_side}")
-    print(f"Valeurs comparées : {len(report)}, différentes : {failures}, écart absolu max : {max_diff:.3e}")
-    print(f"Top {common.TOP_N} identique : {top_pandas == top_duckdb}")
-    print(f"Statut de la vérification : {status}")
-    print(f"Écrit : {cfg.processed(common.VERIFY_FILE)}")
-    print(f"Écrit : {cfg.processed(common.VERIFY_SUMMARY_FILE)}")
+        a = expected[expected["rank"] == rank].iloc[0]
+        b = actual[actual["rank"] == rank].iloc[0]
+        print(f"{rank:<5}{a.departure_station + ' -> ' + a.arrival_station:<45}{a.late15_rate_pct:>14.6f}"
+              f"{b.late15_rate_pct:>14.6f}{abs(a.late15_rate_pct - b.late15_rate_pct):>11.1e}")
+    print(f"\nRoutes: pandas {len(expected)}, DuckDB {len(actual)}, on one side only: {only_one_side}")
+    print(f"Compared values: {len(report)}, different: {failures}, max absolute difference: {max_diff:.3e}")
+    print(f"Same top {common.TOP_N}: {top_pandas == top_duckdb}")
+    print(f"Verification status: {status}")
+    print(f"Written: {cfg.processed(common.VERIFY_FILE)}")
+    print(f"Written: {cfg.processed(common.VERIFY_SUMMARY_FILE)}")
     if status != "OK":
         sys.exit(1)
 

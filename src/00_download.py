@@ -1,7 +1,7 @@
-"""00 - Download the raw dataset (SNCF, Régularité mensuelle TGV par liaisons) into data/raw/.
+"""00 - Download the raw dataset (SNCF, monthly TGV punctuality by route) into data/raw/.
 
 Idempotent: if the file is already present, it is kept (use --force to download it again).
-A metadata file records the source, the licence, the download date, the size and the SHA-256.
+A metadata file records the source, the license, the download date, the size and the SHA-256.
 """
 
 import json
@@ -25,7 +25,7 @@ def download(url: str, target) -> None:
 def main() -> None:
     args = common.parse_args(
         __doc__.splitlines()[0],
-        lambda p: p.add_argument("--force", action="store_true", help="retélécharger même si le fichier existe"),
+        lambda p: p.add_argument("--force", action="store_true", help="download again even if the file exists"),
     )
     cfg = common.Config.from_mode(args.mode)
     common.banner("00_download.py", cfg)
@@ -35,10 +35,10 @@ def main() -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
 
     if target.exists() and meta_path.exists() and not args.force:
-        print(f"Déjà présent, pas de nouveau téléchargement : {target} (--force pour forcer)")
+        print(f"Already present, not downloaded again: {target} (use --force to override)")
         metadata = json.loads(meta_path.read_text(encoding="utf-8"))
     else:
-        print(f"Téléchargement de {common.DATASET['url']}")
+        print(f"Downloading {common.DATASET['url']}")
         download(common.DATASET["url"], target)
         with open(target, encoding="utf-8-sig", newline="") as f:
             physical_lines = sum(1 for _ in f)
@@ -53,14 +53,14 @@ def main() -> None:
         meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
 
     size = target.stat().st_size
-    print(f"Fichier      : {target}")
-    print(f"Taille       : {size:,} octets ({size / 1e6:.2f} Mo)".replace(",", " "))
-    print(f"SHA-256      : {metadata['sha256']}")
-    print(f"Téléchargé le: {metadata['downloaded_at_utc']}")
-    print(f"Licence      : {metadata['license']}")
+    print(f"File          : {target}")
+    print(f"Size          : {size:,} bytes ({size / 1e6:.2f} MB)")
+    print(f"SHA-256       : {metadata['sha256']}")
+    print(f"Downloaded at : {metadata['downloaded_at_utc']}")
+    print(f"License       : {metadata['license']}")
     if not MIN_BYTES <= size <= MAX_BYTES:
-        sys.exit(f"ERREUR: taille hors de l'intervalle imposé [1 Mo, 5 Mo] : {size} octets")
-    print("Contrôle     : taille comprise entre 1 Mo et 5 Mo -> OK")
+        sys.exit(f"ERROR: size outside the required range [1 MB, 5 MB]: {size} bytes")
+    print("Check         : size between 1 MB and 5 MB -> OK")
 
 
 if __name__ == "__main__":

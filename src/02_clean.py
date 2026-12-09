@@ -1,7 +1,7 @@
 """02 - Clean the raw data (bronze -> silver) with DuckDB and measure its quality.
 
 Input : raw/regularite-mensuelle-tgv-aqst.csv (S3 in ONYXIA mode, data/ in LOCAL mode)
-Output: processed/silver/regularite_tgv_clean.parquet
+Output: processed/silver/tgv_punctuality_clean.parquet
         processed/quality/quality_checks.json (counts and real examples of every problem)
 Idempotent: the outputs are overwritten on every run.
 """
@@ -9,81 +9,79 @@ Idempotent: the outputs are overwritten on every run.
 import sys
 
 import common
+from common import sql_str
 
-KEY = ["mois", "service", "gare_depart", "gare_arrivee"]
+KEY = ["month", "service", "departure_station", "arrival_station"]
 IN_SCOPE = (
-    f"service = '{common.SERVICE}' AND mois BETWEEN DATE '{common.PERIOD_START}' AND DATE '{common.PERIOD_END}'"
+    f"service = '{common.SERVICE}' AND month BETWEEN DATE '{common.PERIOD_START}' AND DATE '{common.PERIOD_END}'"
 )
 CAUSE_SUM = " + ".join(f"coalesce({c}, 0)" for c in common.CAUSE_COLUMNS)
+TRAINS_RUN = "planned_trains - cancelled_trains"
 ABERRANT_MEAN = (
-    f"(retard_moyen_arrivee < 0 OR retard_moyen_depart < 0 OR retard_moyen_trains_retard_sup15 < 0 "
-    f"OR retard_moyen_tous_trains_arrivee < {common.ABERRANT_MEAN_DELAY} "
-    f"OR retard_moyen_tous_trains_depart < {common.ABERRANT_MEAN_DELAY})"
+    f"(avg_arrival_delay_late_min < 0 OR avg_departure_delay_late_min < 0 OR avg_delay_late_over_15_min < 0 "
+    f"OR avg_arrival_delay_all_min < {common.ABERRANT_MEAN_DELAY} "
+    f"OR avg_departure_delay_all_min < {common.ABERRANT_MEAN_DELAY})"
 )
 
 # (id, description, SQL condition on the typed table, columns shown in the examples, action taken)
 CHECKS = [
-    ("sans_circulation",
-     "Aucun train n'a circulé (circulations prévues - annulations <= 0)",
-     "nb_train_prevu - nb_annulation <= 0",
-     ["nb_train_prevu", "nb_annulation", "duree_moyenne"],
-     "ligne exclue de la métrique (division par zéro)"),
-    ("annulations_sup_prevues",
-     "Plus de trains annulés que de trains prévus",
-     "nb_annulation > nb_train_prevu",
-     ["nb_train_prevu", "nb_annulation"],
-     "ligne exclue de la métrique (incluse dans sans_circulation)"),
-    ("retard15_sup_circulations",
-     "Plus de trains en retard > 15 min que de trains ayant circulé",
-     "nb_train_prevu - nb_annulation > 0 AND nb_train_retard_sup_15 > nb_train_prevu - nb_annulation",
-     ["nb_train_prevu", "nb_annulation", "nb_train_retard_sup_15"],
-     "ligne exclue de la métrique"),
-    ("retard15_sup_retard_arrivee",
-     "Plus de trains en retard > 15 min que de trains en retard à l'arrivée (seuil 5/10/15 min, donc <= 15 min)",
-     "nb_train_prevu - nb_annulation > 0 AND nb_train_retard_sup_15 > nb_train_retard_arrivee",
-     ["nb_train_retard_arrivee", "nb_train_retard_sup_15"],
-     "ligne exclue de la métrique"),
-    ("retard30_negatif",
-     "Nombre de trains en retard > 30 min négatif",
-     "nb_train_retard_sup_30 < 0",
-     ["nb_train_retard_sup_15", "nb_train_retard_sup_30", "nb_train_retard_sup_60"],
-     "valeur remplacée par NULL (colonne non utilisée par la métrique)"),
-    ("retard60_sup_retard30",
-     "Plus de trains en retard > 60 min que > 30 min",
-     "nb_train_retard_sup_30 >= 0 AND nb_train_retard_sup_60 > nb_train_retard_sup_30",
-     ["nb_train_retard_sup_30", "nb_train_retard_sup_60"],
-     "signalé (colonnes non utilisées par la métrique)"),
-    ("causes_incompletes",
-     f"Somme des 6 pourcentages de causes différente de 100 (+/- {common.CAUSE_SUM_TOLERANCE}) alors qu'il y a des retards",
-     f"nb_train_retard_arrivee > 0 AND abs({CAUSE_SUM} - 100) > {common.CAUSE_SUM_TOLERANCE}",
-     ["nb_train_retard_arrivee", *common.CAUSE_COLUMNS],
-     "ligne exclue du calcul des parts de causes uniquement"),
-    ("retard15_moyen_copie",
-     "Retard moyen des trains > 15 min identique au retard moyen de tous les trains (valeur recopiée)",
-     "retard_moyen_trains_retard_sup15 = retard_moyen_tous_trains_arrivee",
-     ["retard_moyen_trains_retard_sup15", "retard_moyen_tous_trains_arrivee"],
-     "valeur remplacée par NULL"),
-    ("retard_moyen_aberrant",
-     f"Retard moyen négatif pour des trains en retard, ou avance moyenne de plus de {-common.ABERRANT_MEAN_DELAY:.0f} min",
+    ("no_train_ran",
+     "No train ran (planned trains - cancelled trains <= 0)",
+     f"{TRAINS_RUN} <= 0",
+     ["planned_trains", "cancelled_trains", "avg_journey_min"],
+     "row excluded from the metric (division by zero)"),
+    ("cancelled_over_planned",
+     "More cancelled trains than planned trains",
+     "cancelled_trains > planned_trains",
+     ["planned_trains", "cancelled_trains"],
+     "row excluded from the metric (included in no_train_ran)"),
+    ("late15_over_trains_run",
+     "More trains late > 15 min than trains that ran",
+     f"{TRAINS_RUN} > 0 AND late_over_15 > {TRAINS_RUN}",
+     ["planned_trains", "cancelled_trains", "late_over_15"],
+     "row excluded from the metric"),
+    ("late15_over_late_arrivals",
+     "More trains late > 15 min than trains late on arrival (threshold 5/10/15 min, so at most 15 min)",
+     f"{TRAINS_RUN} > 0 AND late_over_15 > late_arrivals",
+     ["late_arrivals", "late_over_15"],
+     "row excluded from the metric"),
+    ("negative_late30",
+     "Negative number of trains late > 30 min",
+     "late_over_30 < 0",
+     ["late_over_15", "late_over_30", "late_over_60"],
+     "value set to NULL (column not used by the metric)"),
+    ("late60_over_late30",
+     "More trains late > 60 min than > 30 min",
+     "late_over_30 >= 0 AND late_over_60 > late_over_30",
+     ["late_over_30", "late_over_60"],
+     "flagged (columns not used by the metric)"),
+    ("incomplete_causes",
+     f"The 6 cause percentages do not sum to 100 (+/- {common.CAUSE_SUM_TOLERANCE}) although trains were late",
+     f"late_arrivals > 0 AND abs({CAUSE_SUM} - 100) > {common.CAUSE_SUM_TOLERANCE}",
+     ["late_arrivals", *common.CAUSE_COLUMNS],
+     "row excluded from the cause shares only"),
+    ("copied_avg_delay15",
+     "Average delay of trains late > 15 min equal to the average delay of all trains (copied value)",
+     "avg_delay_late_over_15_min = avg_arrival_delay_all_min",
+     ["avg_delay_late_over_15_min", "avg_arrival_delay_all_min"],
+     "value set to NULL"),
+    ("aberrant_mean_delay",
+     f"Negative average delay of late trains, or trains more than {-common.ABERRANT_MEAN_DELAY:.0f} min early on average",
      ABERRANT_MEAN,
-     ["duree_moyenne", "retard_moyen_depart", "retard_moyen_arrivee", "retard_moyen_trains_retard_sup15",
-      "retard_moyen_tous_trains_arrivee", "retard_moyen_tous_trains_depart"],
-     "signalé (flag_retard_moyen_aberrant), colonnes non utilisées par la métrique"),
-    ("duree_aberrante",
-     f"Durée moyenne du trajet nulle ou supérieure à {common.MAX_DURATION_MIN} min",
-     f"duree_moyenne = 0 OR duree_moyenne > {common.MAX_DURATION_MIN}",
-     ["duree_moyenne", "nb_train_prevu"],
-     "signalé ; les durées nulles correspondent aux lignes sans circulation"),
-    ("commentaire_multiligne",
-     "Commentaire contenant des retours à la ligne dans un champ CSV",
-     "contains(commentaires_retard_arrivee, chr(10))",
-     ["commentaires_retard_arrivee"],
-     "retours à la ligne remplacés par ' | '"),
+     ["avg_journey_min", "avg_departure_delay_late_min", "avg_arrival_delay_late_min",
+      "avg_delay_late_over_15_min", "avg_arrival_delay_all_min", "avg_departure_delay_all_min"],
+     "flagged (flag_aberrant_mean_delay), columns not used by the metric"),
+    ("aberrant_duration",
+     f"Average journey time of 0 min or above {common.MAX_DURATION_MIN} min",
+     f"avg_journey_min = 0 OR avg_journey_min > {common.MAX_DURATION_MIN}",
+     ["avg_journey_min", "planned_trains"],
+     "flagged; the 0 min durations are the rows where no train ran"),
+    ("multiline_comment",
+     "Comment containing line breaks inside a CSV field",
+     "contains(arrival_delay_comment, chr(10))",
+     ["arrival_delay_comment"],
+     "line breaks replaced by ' | '"),
 ]
-
-
-def sql_str(value: str) -> str:
-    return "'" + value.replace("'", "''") + "'"
 
 
 def ident(name: str) -> str:
@@ -97,7 +95,7 @@ def main() -> None:
     con = common.duckdb_connect(cfg)
 
     src = cfg.raw(common.RAW_FILE)
-    print(f"Lecture des données brutes : {src}")
+    print(f"Reading raw data: {src}")
     # Every field is read as text: the types are controlled below, and multi-line quoted fields are accepted
     con.execute(
         f"CREATE TABLE bronze AS SELECT * FROM read_csv({sql_str(src)}, delim=';', header=true, "
@@ -106,17 +104,17 @@ def main() -> None:
     raw_columns = [row[0] for row in con.execute("DESCRIBE bronze").fetchall()]
     if set(raw_columns) != set(common.COLUMNS):
         sys.exit(
-            "ERREUR: schéma inattendu. Manquantes: "
-            f"{sorted(set(common.COLUMNS) - set(raw_columns))}, en trop: {sorted(set(raw_columns) - set(common.COLUMNS))}"
+            "ERROR: unexpected schema. Missing: "
+            f"{sorted(set(common.COLUMNS) - set(raw_columns))}, extra: {sorted(set(raw_columns) - set(common.COLUMNS))}"
         )
     raw_rows = con.execute("SELECT count(*) FROM bronze").fetchone()[0]
-    print(f"Lignes brutes : {raw_rows}, colonnes : {len(raw_columns)}")
+    print(f"Raw rows: {raw_rows}, columns: {len(raw_columns)}")
 
     # ---- Typing and renaming ------------------------------------------------------------------
     select, cast_failures = [], {}
     for label, name in common.COLUMNS.items():
-        if name == "date":
-            select.append(f"CAST(try_strptime({ident(label)}, '%Y-%m') AS DATE) AS mois")
+        if name == "month":
+            select.append(f"CAST(try_strptime({ident(label)}, '%Y-%m') AS DATE) AS month")
             check = f"try_strptime({ident(label)}, '%Y-%m')"
         elif name in common.INT_COLUMNS:
             select.append(f"TRY_CAST({ident(label)} AS INTEGER) AS {name}")
@@ -135,7 +133,6 @@ def main() -> None:
 
     # ---- Quality measures on the whole file and on the scope of the question --------------------
     names = list(common.COLUMNS.values())
-    names[0] = "mois"
     nulls = {
         name: con.execute(f"SELECT count(*) FROM typed WHERE {name} IS NULL").fetchone()[0] for name in names
     }
@@ -145,7 +142,7 @@ def main() -> None:
         f"SELECT coalesce(sum(n - 1), 0) FROM (SELECT count(*) n FROM typed GROUP BY {', '.join(KEY)} HAVING n > 1)"
     ).fetchone()[0]
     pseudo_duplicates = con.execute(
-        "SELECT count(*) FROM (SELECT mois, gare_depart, gare_arrivee FROM typed "
+        "SELECT count(*) FROM (SELECT month, departure_station, arrival_station FROM typed "
         "GROUP BY ALL HAVING count(DISTINCT service) > 1)"
     ).fetchone()[0]
     scope_rows = con.execute(f"SELECT count(*) FROM typed WHERE {IN_SCOPE}").fetchone()[0]
@@ -156,13 +153,14 @@ def main() -> None:
         in_scope = con.execute(f"SELECT count(*) FROM typed WHERE ({condition}) AND {IN_SCOPE}").fetchone()[0]
         examples = (
             con.execute(
-                f"SELECT strftime(mois, '%Y-%m') AS mois, service, gare_depart, gare_arrivee, {', '.join(columns)} "
-                f"FROM typed WHERE {condition} ORDER BY mois, service, gare_depart, gare_arrivee LIMIT 3"
+                f"SELECT strftime(month, '%Y-%m') AS month, service, departure_station, arrival_station, "
+                f"{', '.join(columns)} FROM typed WHERE {condition} "
+                "ORDER BY month, service, departure_station, arrival_station LIMIT 3"
             ).df().to_dict("records")
         )
         checks.append({
-            "id": check_id, "description": description, "lignes": total, "lignes_perimetre": in_scope,
-            "action": action, "exemples": examples,
+            "id": check_id, "description": description, "rows": total, "scope_rows": in_scope,
+            "action": action, "examples": examples,
         })
 
     # ---- Silver: dedup, corrections, flags ----------------------------------------------------
@@ -172,54 +170,52 @@ def main() -> None:
             SELECT DISTINCT * FROM typed
         ), unique_key AS (
             SELECT * FROM dedup
-            QUALIFY row_number() OVER (PARTITION BY {', '.join(KEY)} ORDER BY nb_train_prevu DESC) = 1
+            QUALIFY row_number() OVER (PARTITION BY {', '.join(KEY)} ORDER BY planned_trains DESC) = 1
         )
         SELECT
-            mois,
-            CAST(year(mois) AS INTEGER) AS annee,
+            month,
+            CAST(year(month) AS INTEGER) AS year,
             service,
-            upper(trim(gare_depart)) AS gare_depart,
-            upper(trim(gare_arrivee)) AS gare_arrivee,
-            duree_moyenne,
-            nb_train_prevu,
-            nb_annulation,
-            nb_train_prevu - nb_annulation AS nb_train_circule,
-            nb_train_depart_retard,
-            retard_moyen_depart,
-            retard_moyen_tous_trains_depart,
-            nb_train_retard_arrivee,
-            retard_moyen_arrivee,
-            retard_moyen_tous_trains_arrivee,
-            nb_train_retard_sup_15,
-            CASE WHEN retard_moyen_trains_retard_sup15 = retard_moyen_tous_trains_arrivee THEN NULL
-                 ELSE retard_moyen_trains_retard_sup15 END AS retard_moyen_trains_retard_sup15,
-            CASE WHEN nb_train_retard_sup_30 < 0 THEN NULL ELSE nb_train_retard_sup_30 END AS nb_train_retard_sup_30,
-            nb_train_retard_sup_60,
+            upper(trim(departure_station)) AS departure_station,
+            upper(trim(arrival_station)) AS arrival_station,
+            avg_journey_min,
+            planned_trains,
+            cancelled_trains,
+            {TRAINS_RUN} AS trains_run,
+            late_departures,
+            avg_departure_delay_late_min,
+            avg_departure_delay_all_min,
+            late_arrivals,
+            avg_arrival_delay_late_min,
+            avg_arrival_delay_all_min,
+            late_over_15,
+            CASE WHEN avg_delay_late_over_15_min = avg_arrival_delay_all_min THEN NULL
+                 ELSE avg_delay_late_over_15_min END AS avg_delay_late_over_15_min,
+            CASE WHEN late_over_30 < 0 THEN NULL ELSE late_over_30 END AS late_over_30,
+            late_over_60,
             {', '.join(common.CAUSE_COLUMNS)},
-            {CAUSE_SUM} AS somme_prct_causes,
-            replace(replace(commentaires_retard_arrivee, chr(13), ''), chr(10), ' | ') AS commentaire_retard_arrivee,
-            coalesce(nb_train_prevu - nb_annulation <= 0, true) AS flag_sans_circulation,
-            coalesce(nb_train_prevu - nb_annulation > 0
-                AND (nb_train_retard_sup_15 > nb_train_prevu - nb_annulation
-                     OR nb_train_retard_sup_15 > nb_train_retard_arrivee), true) AS flag_retard15_incoherent,
-            coalesce(nb_train_retard_arrivee > 0
-                AND abs({CAUSE_SUM} - 100) > {common.CAUSE_SUM_TOLERANCE}, false) AS flag_causes_incompletes,
-            coalesce({ABERRANT_MEAN}, false) AS flag_retard_moyen_aberrant,
-            coalesce(nb_train_retard_sup_30 < 0, false) AS corr_retard30_negatif_mis_a_null,
-            coalesce(retard_moyen_trains_retard_sup15 = retard_moyen_tous_trains_arrivee, false)
-                AS corr_retard15_moyen_copie_mis_a_null,
-            coalesce(nb_train_prevu - nb_annulation > 0
-                AND nb_train_retard_sup_15 <= nb_train_prevu - nb_annulation
-                AND nb_train_retard_sup_15 <= nb_train_retard_arrivee, false) AS valide_metrique
+            {CAUSE_SUM} AS cause_pct_sum,
+            replace(replace(arrival_delay_comment, chr(13), ''), chr(10), ' | ') AS arrival_delay_comment,
+            coalesce({TRAINS_RUN} <= 0, true) AS flag_no_train_ran,
+            coalesce({TRAINS_RUN} > 0
+                AND (late_over_15 > {TRAINS_RUN} OR late_over_15 > late_arrivals), true) AS flag_late15_inconsistent,
+            coalesce(late_arrivals > 0
+                AND abs({CAUSE_SUM} - 100) > {common.CAUSE_SUM_TOLERANCE}, false) AS flag_incomplete_causes,
+            coalesce({ABERRANT_MEAN}, false) AS flag_aberrant_mean_delay,
+            coalesce(late_over_30 < 0, false) AS fix_negative_late30_set_null,
+            coalesce(avg_delay_late_over_15_min = avg_arrival_delay_all_min, false) AS fix_copied_avg_delay15_set_null,
+            coalesce({TRAINS_RUN} > 0
+                AND late_over_15 <= {TRAINS_RUN}
+                AND late_over_15 <= late_arrivals, false) AS valid_for_metric
         FROM unique_key
         ORDER BY {', '.join(KEY)}
     """)
     silver_rows = con.execute("SELECT count(*) FROM silver").fetchone()[0]
     flag_counts = con.execute("""
-        SELECT count(*) FILTER (valide_metrique) AS valides,
-               count(*) FILTER (NOT valide_metrique) AS exclues_metrique,
-               count(*) FILTER (flag_causes_incompletes) AS causes_incompletes,
-               count(*) FILTER (flag_retard_moyen_aberrant) AS retard_moyen_aberrant
+        SELECT count(*) FILTER (valid_for_metric) AS valid_rows,
+               count(*) FILTER (NOT valid_for_metric) AS excluded_from_metric,
+               count(*) FILTER (flag_incomplete_causes) AS incomplete_causes,
+               count(*) FILTER (flag_aberrant_mean_delay) AS aberrant_mean_delay
         FROM silver
     """).df().to_dict("records")[0]
 
@@ -228,36 +224,36 @@ def main() -> None:
     con.execute(f"COPY silver TO {sql_str(target)} (FORMAT parquet, COMPRESSION zstd)")
 
     report = {
-        "genere_le_utc": common.now_utc().isoformat(timespec="seconds"),
+        "generated_at_utc": common.now_utc().isoformat(timespec="seconds"),
         "source": src,
-        "lignes_brutes": raw_rows,
-        "colonnes_brutes": len(raw_columns),
-        "lignes_perimetre_question": scope_rows,
-        "perimetre_question": IN_SCOPE,
-        "echecs_de_conversion_par_colonne": cast_failures,
-        "valeurs_manquantes_par_colonne": nulls,
-        "colonnes_entierement_vides": empty_columns,
-        "doublons_exacts": exact_duplicates,
-        "doublons_de_cle": key_duplicates,
-        "cle": KEY,
-        "liaisons_presentes_dans_2_services_le_meme_mois": pseudo_duplicates,
-        "controles": checks,
-        "silver": {"fichier": target, "lignes": silver_rows, **flag_counts},
+        "raw_rows": raw_rows,
+        "raw_columns": len(raw_columns),
+        "question_scope_rows": scope_rows,
+        "question_scope": IN_SCOPE,
+        "cast_failures_by_column": cast_failures,
+        "missing_values_by_column": nulls,
+        "fully_empty_columns": empty_columns,
+        "exact_duplicates": exact_duplicates,
+        "key_duplicates": key_duplicates,
+        "key": KEY,
+        "routes_in_both_services_same_month": pseudo_duplicates,
+        "checks": checks,
+        "silver": {"file": target, "rows": silver_rows, **flag_counts},
     }
     common.write_json(cfg.processed(common.QUALITY_FILE), report)
 
-    print("\nContrôles qualité (fichier entier | périmètre de la question) :")
-    print(f"  {'colonnes entièrement vides':42} {', '.join(empty_columns) or 'aucune'}")
-    print(f"  {'échecs de conversion de type':42} {sum(cast_failures.values())}")
-    print(f"  {'doublons exacts':42} {exact_duplicates}")
-    print(f"  {'doublons sur la clé ' + '+'.join(KEY):42} {key_duplicates}")
-    print(f"  {'même liaison et même mois dans 2 services':42} {pseudo_duplicates} (pas des doublons)")
+    print("\nQuality checks (whole file | question scope):")
+    print(f"  {'fully empty columns':42} {', '.join(empty_columns) or 'none'}")
+    print(f"  {'type conversion failures':42} {sum(cast_failures.values())}")
+    print(f"  {'exact duplicates':42} {exact_duplicates}")
+    print(f"  {'duplicates on the key':42} {key_duplicates}  ({' + '.join(KEY)})")
+    print(f"  {'same route and month in 2 services':42} {pseudo_duplicates} (not duplicates)")
     for check in checks:
-        print(f"  {check['id']:42} {check['lignes']:>6} | {check['lignes_perimetre']:>6}  -> {check['action']}")
-    print(f"\nSilver : {silver_rows} lignes, {flag_counts['valides']} valides pour la métrique, "
-          f"{flag_counts['exclues_metrique']} exclues")
-    print(f"Écrit : {target}")
-    print(f"Écrit : {cfg.processed(common.QUALITY_FILE)}")
+        print(f"  {check['id']:42} {check['rows']:>6} | {check['scope_rows']:>6}  -> {check['action']}")
+    print(f"\nSilver: {silver_rows} rows, {flag_counts['valid_rows']} valid for the metric, "
+          f"{flag_counts['excluded_from_metric']} excluded")
+    print(f"Written: {target}")
+    print(f"Written: {cfg.processed(common.QUALITY_FILE)}")
 
 
 if __name__ == "__main__":
