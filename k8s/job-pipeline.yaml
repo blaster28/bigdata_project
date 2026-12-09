@@ -1,0 +1,54 @@
+# Kubernetes Job: runs steps 00 to 04 of the pipeline inside the cluster, in ONYXIA mode (reads and writes on S3).
+# Prerequisites (commands in ONYXIA_RUN.md, step 9):
+#   - ConfigMap "bigdata-config": REPO_URL, S3_BUCKET, AWS_S3_ENDPOINT, AWS_DEFAULT_REGION
+#   - Secret "bigdata-s3": AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (temporary Onyxia credentials)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bigdata-pipeline
+  labels:
+    app: bigdata-project
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: bigdata-project
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: pipeline
+          # Python 3.13 + uv + git (Debian bookworm)
+          image: ghcr.io/astral-sh/uv:python3.13-bookworm
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              git clone --depth 1 "$REPO_URL" /tmp/project
+              cd /tmp/project
+              uv sync --frozen
+              for step in 00_download 01_upload_raw_s3 02_clean 03_transform 04_verify; do
+                echo ">>> $step"
+                uv run python "src/$step.py"
+              done
+          env:
+            - name: PIPELINE_MODE
+              value: ONYXIA
+            - name: KUBERNETES_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: UV_LINK_MODE
+              value: copy
+          envFrom:
+            - configMapRef:
+                name: bigdata-config
+            - secretRef:
+                name: bigdata-s3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 2Gi
