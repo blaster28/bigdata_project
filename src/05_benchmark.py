@@ -185,7 +185,7 @@ def main() -> None:
         })
         spark.stop()
 
-    df = pd.DataFrame(results)
+    df = pd.DataFrame(results).convert_dtypes()  # integer columns stay integers despite the empty cells
     common.write_csv(cfg.processed(common.BENCHMARK_FILE), df)
     evidence = common.EVIDENCE_DIR / f"benchmark_{cfg.mode.lower()}.csv"
     evidence.parent.mkdir(parents=True, exist_ok=True)
