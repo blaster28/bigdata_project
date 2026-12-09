@@ -1,7 +1,15 @@
 # Kubernetes Job: runs steps 00 to 04 of the pipeline inside the cluster, in ONYXIA mode (reads and writes on S3).
-# Prerequisites (commands in ONYXIA_RUN.md, step 9):
-#   - ConfigMap "bigdata-config": REPO_URL, S3_BUCKET, AWS_S3_ENDPOINT, AWS_DEFAULT_REGION
-#   - Secret "bigdata-s3": AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (temporary Onyxia credentials)
+# Prerequisites, from a terminal of the Onyxia vscode-pyspark service (Kubernetes admin role enabled):
+#   kubectl create configmap bigdata-config \
+#     --from-literal=REPO_URL="https://github.com/blaster28/final-project-bigdata.git" \
+#     --from-literal=S3_BUCKET="$KUBERNETES_NAMESPACE" \
+#     --from-literal=AWS_S3_ENDPOINT="$AWS_S3_ENDPOINT" \
+#     --from-literal=AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-1}"
+#   env | grep -E '^AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)=' > /tmp/s3.env   # never printed
+#   kubectl create secret generic bigdata-s3 --from-env-file=/tmp/s3.env && rm /tmp/s3.env
+# Run:      kubectl apply -f k8s/job-pipeline.yaml && kubectl wait --for=condition=complete job/bigdata-pipeline --timeout=600s
+# Logs:     kubectl logs job/bigdata-pipeline
+# Clean up: kubectl delete -f k8s/job-pipeline.yaml && kubectl delete configmap bigdata-config && kubectl delete secret bigdata-s3
 apiVersion: batch/v1
 kind: Job
 metadata:
