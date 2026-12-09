@@ -53,10 +53,12 @@ uv run python src/02_clean.py         # raw -> processed/silver + processed/qual
 uv run python src/03_transform.py     # silver -> processed/gold: ranking of the routes (DuckDB)
 uv run python src/04_verify.py        # pandas recomputation from the raw data, compared with gold
 uv run python src/05_benchmark.py     # DuckDB / PySpark / pandas, CSV / Parquet -> processed/benchmark
+uv run python src/06_list_s3.py       # evidence: raw/ and processed/ content of the bucket, top 5
 ```
 
+Every script starts by printing the date, the time and the Kubernetes namespace (Onyxia identifier).
 **Run again:** `bash src/run_pipeline.sh ONYXIA`. Every step is idempotent: identical files are not uploaded
 again and the outputs are overwritten. **Local mode:** the same commands with `PIPELINE_MODE=LOCAL`, the
 default, read and write in `data/`. **Inside the cluster (optional):** `k8s/job-pipeline.yaml` runs steps 00
-to 04 as a Kubernetes Job; its prerequisites are listed at the top of the file. The report is
+to 04 and 06 as a Kubernetes Job; its prerequisites are listed at the top of the file. The report is
 [report.md](report.md) and the data quality report is [src/quality_report.md](src/quality_report.md).
