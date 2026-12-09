@@ -1,0 +1,19 @@
+# Données téléchargées ou produites (récupérées par src/00_download.py)
+data/
+# Secrets et identifiants : jamais dans le dépôt
+.env
+.env.*
+*.pem
+s3.env
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+# Éditeurs et système
+.vscode/
+.idea/
+.DS_Store

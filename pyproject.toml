@@ -1,0 +1,25 @@
+[project]
+name = "bigdata-project"
+version = "0.1.0"
+description = "Régularité des TGV par liaison (SNCF, 2018-2025) : pipeline DuckDB / PySpark sur le stockage S3 d'Onyxia"
+readme = "README.md"
+authors = [
+    { name = "LIN Johan" },
+    { name = "HUBERT Alexis" },
+]
+requires-python = ">=3.13"
+dependencies = [
+    "boto3==1.44.21",
+    "duckdb==2.0.1",
+    "pandas==3.1.2",
+    "pyarrow==26.0.1",
+]
+
+[tool.uv]
+# Projet de scripts, pas de paquet à construire
+package = false
+
+[dependency-groups]
+spark = [
+    "pyspark==4.1.1",
+]
