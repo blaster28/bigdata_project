@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [tool.uv]
-# Projet de scripts, pas de paquet à construire
+# Script project, no package to build
 package = false
 
 [dependency-groups]
