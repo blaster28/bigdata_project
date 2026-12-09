@@ -1,7 +1,7 @@
 # Kubernetes Job: runs steps 00 to 04 and 06 of the pipeline inside the cluster, in ONYXIA mode (reads and writes on S3).
 # Prerequisites, from a terminal of the Onyxia vscode-pyspark service (Kubernetes admin role enabled):
 #   kubectl create configmap bigdata-config \
-#     --from-literal=REPO_URL="https://github.com/blaster28/final-project-bigdata.git" \
+#     --from-literal=REPO_URL="https://github.com/blaster28/bigdata_project.git" \
 #     --from-literal=S3_BUCKET="$KUBERNETES_NAMESPACE" \
 #     --from-literal=AWS_S3_ENDPOINT="$AWS_S3_ENDPOINT" \
 #     --from-literal=AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-1}"

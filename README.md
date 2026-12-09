@@ -44,7 +44,7 @@ recomputed independently with pandas and compared with the SQL version, is the r
 ## Reproduction on Onyxia
 
 ```bash
-cd ~/work && git clone https://github.com/blaster28/final-project-bigdata.git bigdata_project && cd bigdata_project
+cd ~/work && git clone https://github.com/blaster28/bigdata_project.git && cd bigdata_project
 export PIPELINE_MODE=ONYXIA S3_BUCKET="$KUBERNETES_NAMESPACE"
 uv sync --frozen
 uv run python src/00_download.py      # raw data -> data/raw/ (1-5 MB check, SHA-256)

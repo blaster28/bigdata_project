@@ -1,6 +1,6 @@
 # Report, Big Data project: TGV punctuality by route
 
-**LIN Johan, HUBERT Alexis**, ECE ING4, group Gr03. Repository: <https://github.com/blaster28/final-project-bigdata>
+**LIN Johan, HUBERT Alexis**, ECE ING4, group Gr03. Repository: <https://github.com/blaster28/bigdata_project>
 
 > Draft. The "Onyxia" columns and the screenshot references will be completed after the run on Onyxia.
 
@@ -174,4 +174,4 @@ every script:
 - 10: idempotent second run (`run_pipeline.sh`);
 - 11: Kubernetes Job (`kubectl get pods`, `kubectl logs`).
 
-Public repository: <https://github.com/blaster28/final-project-bigdata>.
+Public repository: <https://github.com/blaster28/bigdata_project>.
