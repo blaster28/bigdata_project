@@ -44,7 +44,7 @@ version SQL, est le classement de 107 liaisons dans `processed/gold/`.
 ## Reproduction sur Onyxia
 
 ```bash
-cd ~/work && git clone https://github.com/blaster28/bigdata_project.git && cd bigdata_project
+cd ~/work && git clone https://github.com/blaster28/final-project-bigdata.git bigdata_project && cd bigdata_project
 export PIPELINE_MODE=ONYXIA S3_BUCKET="$KUBERNETES_NAMESPACE"
 uv sync --frozen
 uv run python src/00_download.py      # données brutes -> data/raw/ (contrôle 1 à 5 Mo, SHA-256)
