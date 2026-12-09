@@ -1,6 +1,6 @@
 # Rapport, projet Big Data : régularité des TGV par liaison
 
-**LIN Johan, HUBERT Alexis**, ECE ING4, groupe Gr03. Dépôt : <https://github.com/<compte-github>/bigdata_project>
+**LIN Johan, HUBERT Alexis**, ECE ING4, groupe Gr03. Dépôt : <https://github.com/blaster28/bigdata_project>
 
 > Brouillon. Les colonnes « Onyxia » et les références de captures seront complétées après l'exécution sur
 > Onyxia.
@@ -185,4 +185,4 @@ Captures dans `evidence/` (procédure dans `ONYXIA_RUN.md`) :
 - 12 : relance idempotente ;
 - 13 : Job Kubernetes.
 
-Dépôt public : <https://github.com/<compte-github>/bigdata_project>.
+Dépôt public : <https://github.com/blaster28/bigdata_project>.
