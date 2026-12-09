@@ -4,7 +4,7 @@
 set -euo pipefail
 export PIPELINE_MODE="${1:-${PIPELINE_MODE:-LOCAL}}"
 cd "$(dirname "$0")/.."
-for step in 00_download 01_upload_raw_s3 02_clean 03_transform 04_verify 05_benchmark; do
+for step in 00_download 01_upload_raw_s3 02_clean 03_transform 04_verify 05_benchmark 06_list_s3; do
   echo
   echo ">>> $step (mode $PIPELINE_MODE)"
   uv run python "src/$step.py"

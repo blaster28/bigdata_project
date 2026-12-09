@@ -1,4 +1,4 @@
-# Kubernetes Job: runs steps 00 to 04 of the pipeline inside the cluster, in ONYXIA mode (reads and writes on S3).
+# Kubernetes Job: runs steps 00 to 04 and 06 of the pipeline inside the cluster, in ONYXIA mode (reads and writes on S3).
 # Prerequisites, from a terminal of the Onyxia vscode-pyspark service (Kubernetes admin role enabled):
 #   kubectl create configmap bigdata-config \
 #     --from-literal=REPO_URL="https://github.com/blaster28/final-project-bigdata.git" \
@@ -36,7 +36,7 @@ spec:
               git clone --depth 1 "$REPO_URL" /tmp/project
               cd /tmp/project
               uv sync --frozen
-              for step in 00_download 01_upload_raw_s3 02_clean 03_transform 04_verify; do
+              for step in 00_download 01_upload_raw_s3 02_clean 03_transform 04_verify 06_list_s3; do
                 echo ">>> $step"
                 uv run python "src/$step.py"
               done
