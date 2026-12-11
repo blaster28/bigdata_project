@@ -1,0 +1,17 @@
+=================================================================
+Script        : 00_download.py
+Date/time     : 2026-12-11 14:33:42 UTC (UTC 2026-12-11 14:33:42)
+K8s namespace : user-j-lin-ece (KUBERNETES_NAMESPACE variable)
+Host / pod    : vscode-pyspark-38344-0
+Mode          : ONYXIA (bucket user-j-lin-ece)
+Raw           : s3://user-j-lin-ece/bigdata_project/raw/
+Processed     : s3://user-j-lin-ece/bigdata_project/processed/
+Python        : 3.13.15 (Linux x86_64)
+=================================================================
+Already present, not downloaded again: /home/onyxia/work/bigdata_project/data/raw/regularite-mensuelle-tgv-aqst.csv (use --force to override)
+File          : /home/onyxia/work/bigdata_project/data/raw/regularite-mensuelle-tgv-aqst.csv
+Size          : 2,909,439 bytes (2.91 MB)
+SHA-256       : f04ac89b158fa7ff998154e476319c23e94f95340e01a275955bee20a40fde26
+Downloaded at : 2026-12-11T13:50:25+00:00
+License       : Open Database License (ODbL) 1.0
+Check         : size between 1 MB and 5 MB -> OK

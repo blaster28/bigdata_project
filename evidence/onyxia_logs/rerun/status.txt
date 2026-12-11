@@ -1,0 +1,6 @@
+00_download exit=0
+01_upload_raw_s3 exit=0
+02_clean exit=0
+03_transform exit=0
+04_verify exit=0
+06_list_s3 exit=0

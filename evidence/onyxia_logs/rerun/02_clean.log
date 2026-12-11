@@ -1,0 +1,34 @@
+=================================================================
+Script        : 02_clean.py
+Date/time     : 2026-12-11 14:33:44 UTC (UTC 2026-12-11 14:33:44)
+K8s namespace : user-j-lin-ece (KUBERNETES_NAMESPACE variable)
+Host / pod    : vscode-pyspark-38344-0
+Mode          : ONYXIA (bucket user-j-lin-ece)
+Raw           : s3://user-j-lin-ece/bigdata_project/raw/
+Processed     : s3://user-j-lin-ece/bigdata_project/processed/
+Python        : 3.13.15 (Linux x86_64)
+=================================================================
+Reading raw data: s3://user-j-lin-ece/bigdata_project/raw/regularite-mensuelle-tgv-aqst.csv
+Raw rows: 12907, columns: 26
+
+Quality checks (whole file | question scope):
+  fully empty columns                        cancellation_comment, departure_delay_comment
+  type conversion failures                   0
+  exact duplicates                           0
+  duplicates on the key                      0  (month + service + departure_station + arrival_station)
+  same route and month in 2 services         42 (not duplicates)
+  no_train_ran                                   73 |     46  -> row excluded from the metric (division by zero)
+  cancelled_over_planned                         63 |     46  -> row excluded from the metric (included in no_train_ran)
+  late15_over_trains_run                          2 |      1  -> row excluded from the metric
+  late15_over_late_arrivals                      31 |     19  -> row excluded from the metric
+  negative_late30                                43 |     39  -> value set to NULL (column not used by the metric)
+  late60_over_late30                            311 |    275  -> flagged (columns not used by the metric)
+  incomplete_causes                              89 |      7  -> row excluded from the cause shares only
+  copied_avg_delay15                           2135 |   1804  -> value set to NULL
+  aberrant_mean_delay                            18 |     12  -> flagged (flag_aberrant_mean_delay), columns not used by the metric
+  aberrant_duration                              74 |     47  -> flagged; the 0 min durations are the rows where no train ran
+  multiline_comment                             351 |    351  -> line breaks replaced by ' | '
+
+Silver: 12907 rows, 12803 valid for the metric, 104 excluded
+Written: s3://user-j-lin-ece/bigdata_project/processed/silver/tgv_punctuality_clean.parquet
+Written: s3://user-j-lin-ece/bigdata_project/processed/quality/quality_checks.json

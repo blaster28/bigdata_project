@@ -1,0 +1,16 @@
+=================================================================
+Script        : 01_upload_raw_s3.py
+Date/time     : 2026-12-11 14:33:43 UTC (UTC 2026-12-11 14:33:43)
+K8s namespace : user-j-lin-ece (KUBERNETES_NAMESPACE variable)
+Host / pod    : vscode-pyspark-38344-0
+Mode          : ONYXIA (bucket user-j-lin-ece)
+Raw           : s3://user-j-lin-ece/bigdata_project/raw/
+Processed     : s3://user-j-lin-ece/bigdata_project/processed/
+Python        : 3.13.15 (Linux x86_64)
+=================================================================
+Already present and identical (md5 5a73f5daf57d1ee4f04923fdcf7f5c15): s3://user-j-lin-ece/bigdata_project/raw/regularite-mensuelle-tgv-aqst.csv
+Already present and identical (md5 b7b26f084b4f06d5ad3b7b640f150269): s3://user-j-lin-ece/bigdata_project/raw/regularite-mensuelle-tgv-aqst.metadata.json
+
+Content of s3://user-j-lin-ece/bigdata_project/raw/:
+  2026-12-11 13:59:50     2909439  bigdata_project/raw/regularite-mensuelle-tgv-aqst.csv
+  2026-12-11 13:59:50         717  bigdata_project/raw/regularite-mensuelle-tgv-aqst.metadata.json
