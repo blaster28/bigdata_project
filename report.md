@@ -2,8 +2,6 @@
 
 **LIN Johan, HUBERT Alexis**, ECE ING4, group Gr03. Repository: <https://github.com/blaster28/bigdata_project>
 
-> Draft. The "Onyxia" columns and the screenshot references will be completed after the run on Onyxia.
-
 ## 1. Problem
 
 From 2018 to 2025, which **5 national TGV routes** have the highest share of trains arriving **more than 15
@@ -51,7 +49,7 @@ flowchart LR
   DuckDB gets a temporary S3 secret, Spark the S3A configuration with `TemporaryAWSCredentialsProvider`, as in
   the labs. Every script first prints the date, the Kubernetes namespace and the pod.
 - **Idempotence:** the upload compares the local md5 with the S3 ETag, the outputs are overwritten, and
-  `src/run_pipeline.sh` runs everything again. A Kubernetes Job (`k8s/job-pipeline.yaml`) runs steps 00 to 04
+  `src/run_pipeline.sh` runs everything again. A Kubernetes Job (`k8s/job-pipeline.yaml`) runs steps 00 to 04 and 06
   inside the cluster.
 - **Engine chosen: DuckDB.** The benchmark (table below) runs the same aggregation (scope filter, group by
   route, collect the result) on the same content, 5 measures per case, median in seconds. The 3 engines × 2
@@ -59,20 +57,29 @@ flowchart LR
 
 | Scale / format | DuckDB (PC) | pandas (PC) | PySpark (PC) | DuckDB (Onyxia) | pandas (Onyxia) | PySpark (Onyxia) |
 |---|---:|---:|---:|---:|---:|---:|
-| ×1 CSV (3.28 MB) | 0.118 | 0.030 | 0.373 | *to be completed* | | |
-| ×1 Parquet (0.78 MB) | **0.005** | 0.015 | 0.298 | | | |
-| ×10 CSV (32.8 MB) | 0.186 | 0.179 | 0.404 | | | |
-| ×10 Parquet (2.2 MB) | **0.012** | 0.054 | 0.232 | | | |
-| Spark session start | | | 15.0 | | | |
+| ×1 CSV (3.28 MB) | 0.118 | 0.030 | 0.373 | 0.421 | 0.267 | 1.480 |
+| ×1 Parquet (0.78 MB) | **0.005** | 0.015 | 0.298 | **0.079** | 0.177 | 1.313 |
+| ×10 CSV (32.8 MB) | 0.186 | 0.179 | 0.404 | 1.027 | 0.955 | 1.801 |
+| ×10 Parquet (2.2 MB) | **0.012** | 0.054 | 0.232 | **0.168** | 0.347 | 1.127 |
+| Spark session start | | | 15.0 | | | 10.7 |
 
-*PC: Windows 11, 12 logical cores, Java 21, local files. File: `evidence/benchmark_local.csv`. Onyxia: reads
-from S3, `evidence/benchmark_onyxia.csv`.*
+*PC: Windows 11, 12 logical cores, Java 21, local files. File: `evidence/benchmark_local.csv`. Onyxia:
+vscode-pyspark pod (namespace `user-j-lin-ece`, 2 GiB memory limit, Java 21), every read goes to S3. File:
+`evidence/benchmark_onyxia.csv`, console output in `evidence/onyxia_logs/`.*
+
+- **PC against Onyxia:** every time is higher on Onyxia, because each measure reads its input from S3 over the
+  network instead of a local disk: from 0.07 s more (DuckDB, Parquet ×1) to 0.8 s more (CSV ×10). The ranking of the
+  engines does not change: DuckDB on Parquet stays the fastest (0.079 s at ×1, 5 times faster than on CSV), and
+  all engines and formats find the same leading route. PySpark is 7 to 17 times slower than DuckDB on Parquet.
+  In the pod, the Spark JVM and the Python process holding DuckDB and pandas did not fit together in the 2 GiB
+  limit (the JVM was killed twice by the kernel), so PySpark was measured in a separate run, with
+  `SPARK_MASTER=local[2]` and a 512 MB driver; `local[*]` would start 24 threads, one per core of the node.
 
 - **Format chosen: Parquet** for silver and gold. It is 4.2 times smaller than CSV at ×1, and DuckDB reads it
   about 23 times faster than CSV (0.005 s against 0.118 s). CSV is kept only for the raw data (format of the
   source) and a readable copy of gold.
 - **Alternatives rejected:**
-  - **PySpark** as the main engine: about 60 times slower than DuckDB on Parquet, plus 7 to 15 s to start the
+  - **PySpark** as the main engine: about 60 times slower than DuckDB on Parquet on the PC (7 to 17 times on Onyxia), plus 7 to 15 s to start the
     JVM, because at 3 MB the fixed scheduling cost dominates. It stays in the benchmark because its time barely
     changes from ×1 to ×10, while the time of pandas on CSV is multiplied by 6.
   - **pandas** for the pipeline: fast on a small CSV, but it loads everything in memory. It is used as the
@@ -172,6 +179,7 @@ every script:
 - 08: benchmark (`05_benchmark`, DuckDB, pandas and PySpark);
 - 09: bucket content, `raw/` and `processed/`, with the top 5 (`06_list_s3`);
 - 10: idempotent second run (`run_pipeline.sh`);
-- 11: Kubernetes Job (`kubectl get pods`, `kubectl logs`).
+- 11: Kubernetes Job (`kubectl get pods`, `kubectl logs`), optional and not run: the CPU and memory quota of
+  the namespace was already used by the Onyxia service.
 
 Public repository: <https://github.com/blaster28/bigdata_project>.
