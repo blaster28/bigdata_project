@@ -1,0 +1,29 @@
+=================================================================
+Script        : 05_benchmark.py
+Date/time     : 2026-12-11 14:16:47 UTC (UTC 2026-12-11 14:16:47)
+K8s namespace : user-j-lin-ece (KUBERNETES_NAMESPACE variable)
+Host / pod    : vscode-pyspark-38344-0
+Mode          : ONYXIA (bucket user-j-lin-ece)
+Raw           : s3://user-j-lin-ece/bigdata_project/raw/
+Processed     : s3://user-j-lin-ece/bigdata_project/processed/
+Python        : 3.13.15 (Linux x86_64)
+=================================================================
+Input x1   csv          12907 rows      3279687 bytes  s3://user-j-lin-ece/bigdata_project/processed/benchmark/silver_x1.csv
+Input x1   parquet      12907 rows       780170 bytes  s3://user-j-lin-ece/bigdata_project/processed/benchmark/silver_x1.parquet
+Input x10  csv         129070 rows     32791038 bytes  s3://user-j-lin-ece/bigdata_project/processed/benchmark/silver_x10.csv
+Input x10  parquet     129070 rows      2195452 bytes  s3://user-j-lin-ece/bigdata_project/processed/benchmark/silver_x10.parquet
+
+Median of 5 measures (seconds):
+engine         duckdb  pandas
+scale format                 
+1     csv      0.4213  0.2671
+      parquet  0.0794  0.1773
+10    csv      1.0272  0.9551
+      parquet  0.1677   0.347
+
+Same top route for every engine and format: True (CHAMBERY CHALLES LES EAUX -> PARIS LYON (21.99 %))
+Size x1: CSV 3,279,687 B / Parquet 780,170 B (Parquet 4.2 times smaller)
+Size x10: CSV 32,791,038 B / Parquet 2,195,452 B (Parquet 14.9 times smaller)
+
+Written: s3://user-j-lin-ece/bigdata_project/processed/benchmark/benchmark_results.csv
+Written: /home/onyxia/work/bigdata_project/evidence/benchmark_onyxia.csv

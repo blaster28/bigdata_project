@@ -1,0 +1,8 @@
+00_download exit=0
+01_upload_raw_s3 exit=0
+02_clean exit=0
+03_transform exit=0
+04_verify exit=0
+05_benchmark --engines pyspark exit=0 (SPARK_MASTER=local[2], driver memory 512m)
+05_benchmark --engines duckdb,pandas exit=0
+06_list_s3 exit=0

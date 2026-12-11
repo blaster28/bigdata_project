@@ -1,0 +1,37 @@
+=================================================================
+Script        : 06_list_s3.py
+Date/time     : 2026-12-11 14:17:26 UTC (UTC 2026-12-11 14:17:26)
+K8s namespace : user-j-lin-ece (KUBERNETES_NAMESPACE variable)
+Host / pod    : vscode-pyspark-38344-0
+Mode          : ONYXIA (bucket user-j-lin-ece)
+Raw           : s3://user-j-lin-ece/bigdata_project/raw/
+Processed     : s3://user-j-lin-ece/bigdata_project/processed/
+Python        : 3.13.15 (Linux x86_64)
+=================================================================
+
+s3://user-j-lin-ece/bigdata_project/raw/
+  2026-12-11 13:59:50     2,909,439  bigdata_project/raw/regularite-mensuelle-tgv-aqst.csv
+  2026-12-11 13:59:50           717  bigdata_project/raw/regularite-mensuelle-tgv-aqst.metadata.json
+  -> 2 objects, 2,910,156 bytes
+
+s3://user-j-lin-ece/bigdata_project/processed/
+  2026-12-11 14:17:25        10,921  bigdata_project/processed/benchmark/benchmark_results.csv
+  2026-12-11 14:16:48     3,279,687  bigdata_project/processed/benchmark/silver_x1.csv
+  2026-12-11 14:16:48       780,170  bigdata_project/processed/benchmark/silver_x1.parquet
+  2026-12-11 14:16:50    32,791,038  bigdata_project/processed/benchmark/silver_x10.csv
+  2026-12-11 14:16:50     2,195,452  bigdata_project/processed/benchmark/silver_x10.parquet
+  2026-12-11 13:59:54        35,151  bigdata_project/processed/gold/routes_late15_2018_2025.csv
+  2026-12-11 13:59:53        15,792  bigdata_project/processed/gold/routes_late15_2018_2025.parquet
+  2026-12-11 13:59:55         2,471  bigdata_project/processed/gold/top5_late15_by_year.csv
+  2026-12-11 13:59:52        15,901  bigdata_project/processed/quality/quality_checks.json
+  2026-12-11 13:59:52       824,384  bigdata_project/processed/silver/tgv_punctuality_clean.parquet
+  2026-12-11 13:59:57       155,778  bigdata_project/processed/verification/verification_pandas_vs_duckdb.csv
+  2026-12-11 13:59:58           676  bigdata_project/processed/verification/verification_summary.json
+  -> 12 objects, 40,107,421 bytes
+
+Final dataset s3://user-j-lin-ece/bigdata_project/processed/gold/routes_late15_2018_2025.parquet: 116 routes, top 5:
+  1. CHAMBERY CHALLES LES EAUX -> PARIS LYON: 21.99 % of 19261 trains late > 15 min | main cause: traffic management
+  2. LYON PART DIEU -> LILLE: 21.79 % of 25778 trains late > 15 min | main cause: traffic management
+  3. MARSEILLE ST CHARLES -> LILLE: 21.71 % of 17465 trains late > 15 min | main cause: traffic management
+  4. ANNECY -> PARIS LYON: 20.02 % of 12940 trains late > 15 min | main cause: traffic management
+  5. MACON LOCHE -> PARIS LYON: 19.65 % of 20174 trains late > 15 min | main cause: traffic management

@@ -1,0 +1,25 @@
+=================================================================
+Script        : 03_transform.py
+Date/time     : 2026-12-11 13:59:53 UTC (UTC 2026-12-11 13:59:53)
+K8s namespace : user-j-lin-ece (KUBERNETES_NAMESPACE variable)
+Host / pod    : vscode-pyspark-38344-0
+Mode          : ONYXIA (bucket user-j-lin-ece)
+Raw           : s3://user-j-lin-ece/bigdata_project/raw/
+Processed     : s3://user-j-lin-ece/bigdata_project/processed/
+Python        : 3.13.15 (Linux x86_64)
+=================================================================
+Reading: s3://user-j-lin-ece/bigdata_project/processed/silver/tgv_punctuality_clean.parquet
+Scope: National service, 2018-01 to 2025-12, 10358 rows of which 65 excluded from the metric
+Routes: 116, ranked (>= 48 valid months): 107
+Share of trains late > 15 min, all routes pooled: 9.96 % (the same train can count in several routes)
+
+Top 5 national TGV routes, share of trains arriving more than 15 min late:
+  1. CHAMBERY CHALLES LES EAUX -> PARIS LYON: 21.99 % (4236/19261 trains, 95 months) | main cause: traffic management (36.0 %)
+  2. LYON PART DIEU -> LILLE: 21.79 % (5617/25778 trains, 95 months) | main cause: traffic management (28.9 %)
+  3. MARSEILLE ST CHARLES -> LILLE: 21.71 % (3791/17465 trains, 95 months) | main cause: traffic management (25.0 %)
+  4. ANNECY -> PARIS LYON: 20.02 % (2591/12940 trains, 95 months) | main cause: traffic management (32.9 %)
+  5. MACON LOCHE -> PARIS LYON: 19.65 % (3964/20174 trains, 96 months) | main cause: traffic management (36.3 %)
+
+Written: s3://user-j-lin-ece/bigdata_project/processed/gold/routes_late15_2018_2025.parquet
+Written: s3://user-j-lin-ece/bigdata_project/processed/gold/routes_late15_2018_2025.csv
+Written: s3://user-j-lin-ece/bigdata_project/processed/gold/top5_late15_by_year.csv
