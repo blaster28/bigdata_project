@@ -40,6 +40,8 @@ recomputed independently with pandas and compared with the SQL version, is the r
   `verification/` and `benchmark/`
 
 `<bucket>` is `$S3_BUCKET`, by default `$KUBERNETES_NAMESPACE`, i.e. the personal bucket `user-<username>`.
+For the run of 2026-12-11 on Onyxia, the bucket was `user-j-lin-ece`: `s3://user-j-lin-ece/bigdata_project/raw/` and
+`s3://user-j-lin-ece/bigdata_project/processed/` (logs in `evidence/onyxia_logs/`).
 
 ## Reproduction on Onyxia
 
